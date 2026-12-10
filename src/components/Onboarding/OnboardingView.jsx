@@ -67,7 +67,7 @@ function StepCard({ step, index, total, onDelete, onUpdate, onMoveUp, onMoveDown
       </div>
 
       {/* Card */}
-      <div className={`flex-1 mb-4 rounded-xl border transition-all ${editing ? 'border-brand-300 bg-brand-50' : 'border-gray-200 bg-white hover:border-brand-200'}`}>
+      <div className={`flex-1 mb-4 rounded-xl border transition-all ${editing ? 'border-brand-300 bg-brand-50' : 'border-line bg-white hover:border-brand-200'}`}>
         {editing ? (
           <div className="p-3 space-y-2">
             <input
@@ -282,7 +282,7 @@ export default function OnboardingView() {
   return (
     <div className="p-6 max-w-3xl mx-auto space-y-6">
       <div>
-        <h2 className="text-xl font-bold text-gray-800">Onboarding</h2>
+        <h2 className="text-xl font-bold text-brand-500">Onboarding</h2>
         <p className="text-sm text-gray-500 mt-0.5">Roadmap de incorporación por área y puesto</p>
       </div>
 
@@ -312,7 +312,7 @@ export default function OnboardingView() {
               className={`px-4 py-2 rounded-lg text-sm font-medium border transition-colors ${
                 area === a
                   ? 'bg-brand-600 text-white border-brand-600'
-                  : 'bg-white border-gray-200 text-gray-600 hover:border-brand-300 hover:text-brand-600'
+                  : 'bg-white border-line text-gray-600 hover:border-brand-300 hover:text-brand-600'
               }`}
             >
               {a}
@@ -333,7 +333,7 @@ export default function OnboardingView() {
                 className={`px-3 py-1.5 rounded-lg text-sm font-medium border transition-colors ${
                   equipo === e
                     ? 'bg-brand-600 text-white border-brand-600'
-                    : 'bg-white border-gray-200 text-gray-600 hover:border-brand-300 hover:text-brand-600'
+                    : 'bg-white border-line text-gray-600 hover:border-brand-300 hover:text-brand-600'
                 }`}
               >
                 {e}
@@ -355,7 +355,7 @@ export default function OnboardingView() {
                 className={`px-3 py-1.5 rounded-lg text-sm font-medium border transition-colors ${
                   puesto === p
                     ? 'bg-brand-600 text-white border-brand-600'
-                    : 'bg-white border-gray-200 text-gray-600 hover:border-brand-300 hover:text-brand-600'
+                    : 'bg-white border-line text-gray-600 hover:border-brand-300 hover:text-brand-600'
                 }`}
               >
                 {p}
@@ -367,7 +367,7 @@ export default function OnboardingView() {
 
       {/* Roadmap */}
       {canShowRoadmap && (
-        <div className="bg-white rounded-xl border border-gray-200 p-5">
+        <div className="bg-white rounded-xl border border-line p-5">
           <div className="flex items-center gap-2 mb-4">
             <div className="w-2 h-2 rounded-full bg-brand-500" />
             <h3 className="font-semibold text-gray-800">{breadcrumb}</h3>

@@ -87,7 +87,7 @@ export default function HistoryPanel({ onClose }) {
       {/* Panel */}
       <div className="fixed top-0 right-0 h-full w-full max-w-md bg-white shadow-2xl z-50 flex flex-col">
         <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
-          <h2 className="font-semibold text-gray-800">Historial</h2>
+          <h2 className="font-semibold text-brand-500">Historial</h2>
           <button onClick={onClose} className="text-gray-400 hover:text-gray-600 p-1">
             <X className="w-5 h-5" />
           </button>
@@ -120,7 +120,7 @@ export default function HistoryPanel({ onClose }) {
                 const candidates = closedCandidates.filter((c) => c.search_id === search.id)
                 const isOpen = openSearches[search.id]
                 return (
-                  <div key={search.id} className="bg-gray-50 rounded-xl border border-gray-200 overflow-hidden">
+                  <div key={search.id} className="bg-gray-50 rounded-xl border border-line overflow-hidden">
                     <button
                       onClick={() => toggleSearch(search.id)}
                       className="w-full flex items-center justify-between p-3 hover:bg-gray-100 transition-colors"
@@ -142,7 +142,7 @@ export default function HistoryPanel({ onClose }) {
                       </button>
                     </button>
                     {isOpen && candidates.length > 0 && (
-                      <div className="border-t border-gray-200 p-3 space-y-1 bg-white">
+                      <div className="border-t border-line p-3 space-y-1 bg-white">
                         {candidates.map((c) => (
                           <div key={c.id} className="flex items-center gap-2 py-1 px-2 rounded-lg">
                             <User className="w-3.5 h-3.5 text-gray-400 flex-shrink-0" />
@@ -171,7 +171,7 @@ export default function HistoryPanel({ onClose }) {
               const total = weekTasks.length
 
               return (
-                <div key={week} className="bg-gray-50 rounded-xl border border-gray-200 overflow-hidden">
+                <div key={week} className="bg-gray-50 rounded-xl border border-line overflow-hidden">
                   <button
                     onClick={() => toggleWeek(week)}
                     className="w-full flex items-center justify-between p-3 hover:bg-gray-100 transition-colors"
@@ -192,7 +192,7 @@ export default function HistoryPanel({ onClose }) {
                   </button>
 
                   {isOpen && (
-                    <div className="border-t border-gray-200 p-3 space-y-1 bg-white">
+                    <div className="border-t border-line p-3 space-y-1 bg-white">
                       {['Por hacer', 'En progreso', 'Hecho'].map((status) => {
                         const statusTasks = weekTasks.filter((t) => t.status === status)
                         if (statusTasks.length === 0) return null

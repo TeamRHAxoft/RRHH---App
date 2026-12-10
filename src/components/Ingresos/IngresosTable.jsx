@@ -125,7 +125,7 @@ export default function IngresosTable({ tipo, year }) {
   const CELL = 'px-3 py-2 border-b border-gray-100 align-middle'
 
   return (
-    <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+    <div className="bg-white rounded-xl border border-line overflow-hidden">
       <div className="flex items-center justify-between p-4 border-b border-gray-100">
         <p className="text-sm text-gray-500">{rows.length} registros en {year}</p>
         <button

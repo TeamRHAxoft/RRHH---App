@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '../../lib/supabase'
-import { LogOut, Users, History, KeyRound, X, Pencil } from 'lucide-react'
+import { LogOut, History, KeyRound, X, Pencil } from 'lucide-react'
 import HistoryPanel from '../History/HistoryPanel'
 
 function ChangePasswordModal({ onClose }) {
@@ -120,7 +120,18 @@ function EditNameModal({ currentName, userId, onClose, onSaved }) {
   )
 }
 
-export default function Header({ user }) {
+// Muestra un logo de /public; si el archivo todavía no existe, no muestra nada.
+export function Logo({ src, alt, className = '', divider = false, dark = false }) {
+  const [ok, setOk] = useState(true)
+  if (!ok) return null
+  return (
+    <div className={divider ? `pl-4 border-l ${dark ? 'border-white/25' : 'border-line'}` : ''}>
+      <img src={src} alt={alt} className={`${className} w-auto object-contain`} onError={() => setOk(false)} />
+    </div>
+  )
+}
+
+export default function Header({ user, tabs = [], activeTab, onTabChange }) {
   const [showHistory, setShowHistory] = useState(false)
   const [showChangePassword, setShowChangePassword] = useState(false)
   const [showEditName, setShowEditName] = useState(false)
@@ -133,50 +144,51 @@ export default function Header({ user }) {
       .then(({ data }) => { if (data) setDisplayName(data.display_name) })
   }, [user])
 
+  const btn = 'flex items-center gap-1.5 text-sm text-white/70 hover:text-white transition-colors px-2.5 py-1.5 rounded-md hover:bg-white/10'
+
   return (
     <>
-      <header className="bg-white border-b border-gray-200 px-6 py-3 flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <div className="bg-brand-100 p-2 rounded-lg">
-            <Users className="w-5 h-5 text-brand-600" />
-          </div>
-          <div>
-            <h1 className="font-bold text-gray-800 leading-tight">TeamRH</h1>
-            <p className="text-xs text-gray-400">Axoft</p>
-          </div>
+      <header className="bg-black text-white px-5 flex flex-wrap items-center gap-x-6 min-h-[52px]">
+        <div className="flex items-center gap-4 shrink-0 py-2">
+          <Logo src="/logo-tango-blanco.png" alt="Tango AI software" className="h-5" />
+          <Logo src="/logo-talent-blanco.png" alt="Talent" className="h-6" divider dark />
         </div>
-        <div className="flex items-center gap-2">
-          <div className="hidden sm:flex items-center gap-1 group">
-            <span className="text-sm text-gray-500">{displayName || user?.email}</span>
+
+        <nav className="order-last basis-full xl:order-none xl:basis-auto xl:flex-1 xl:min-w-0 xl:flex-nowrap xl:overflow-x-auto scrollbar-hide flex flex-wrap items-stretch self-stretch xl:border-0 border-t border-white/15 -mx-2 xl:mx-0">
+          {tabs.map(({ id, label }) => (
+            <button
+              key={id}
+              onClick={() => onTabChange?.(id)}
+              className={`px-3 py-3 xl:py-0 text-sm whitespace-nowrap border-b-2 transition-colors ${
+                activeTab === id
+                  ? 'border-brand-500 text-white font-semibold'
+                  : 'border-transparent text-white/80 hover:text-white'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </nav>
+
+        <div className="flex items-center gap-1 shrink-0 ml-auto xl:ml-0">
+          <div className="hidden 2xl:flex items-center gap-1 group mr-1">
+            <span className="text-sm text-white/70">{displayName || user?.email}</span>
             <button
               onClick={() => setShowEditName(true)}
-              className="opacity-0 group-hover:opacity-100 text-gray-300 hover:text-brand-500 transition-opacity p-0.5"
+              className="opacity-0 group-hover:opacity-100 text-white/50 hover:text-white transition-opacity p-0.5"
               title="Editar nombre"
             >
               <Pencil className="w-3 h-3" />
             </button>
           </div>
-          <button
-            onClick={() => setShowChangePassword(true)}
-            className="flex items-center gap-1.5 text-sm text-gray-500 hover:text-brand-600 transition-colors px-3 py-1.5 rounded-lg hover:bg-brand-50"
-            title="Cambiar contraseña"
-          >
+          <button onClick={() => setShowChangePassword(true)} className={btn} title="Cambiar contraseña">
             <KeyRound className="w-4 h-4" />
           </button>
-          <button
-            onClick={() => setShowHistory(true)}
-            className="flex items-center gap-1.5 text-sm text-gray-500 hover:text-brand-600 transition-colors px-3 py-1.5 rounded-lg hover:bg-brand-50"
-            title="Historial de semanas"
-          >
+          <button onClick={() => setShowHistory(true)} className={btn} title="Historial de semanas">
             <History className="w-4 h-4" />
-            <span className="hidden sm:block">Historial</span>
           </button>
-          <button
-            onClick={handleLogout}
-            className="flex items-center gap-1.5 text-sm text-gray-500 hover:text-red-500 transition-colors px-3 py-1.5 rounded-lg hover:bg-red-50"
-          >
+          <button onClick={handleLogout} className={btn} title="Salir">
             <LogOut className="w-4 h-4" />
-            <span className="hidden sm:block">Salir</span>
           </button>
         </div>
       </header>

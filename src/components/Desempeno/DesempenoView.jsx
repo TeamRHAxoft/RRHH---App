@@ -235,7 +235,7 @@ function AreaTable({ area, year, tipo, trimestre }) {
   const CELL = 'px-2 py-1.5 border-b border-gray-100 align-middle'
 
   return (
-    <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+    <div className="bg-white rounded-xl border border-line overflow-hidden">
       <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
         <div className="flex items-center gap-4">
           <h3 className="font-semibold text-gray-800">{area}</h3>
@@ -388,7 +388,7 @@ export default function DesempenoView() {
     <div className="p-6 space-y-6 max-w-7xl mx-auto">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-xl font-bold text-gray-800">Evaluación de Desempeño Anual</h2>
+          <h2 className="text-xl font-bold text-brand-500">Evaluación de Desempeño Anual</h2>
           <p className="text-sm text-gray-500 mt-0.5">Octubre / noviembre — seguimiento por área y equipo</p>
         </div>
         <select

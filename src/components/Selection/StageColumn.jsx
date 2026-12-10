@@ -28,7 +28,7 @@ export default function StageColumn({ stage, candidates, onCardClick }) {
             ref={provided.innerRef}
             {...provided.droppableProps}
             className={`flex-1 min-h-32 p-2 border rounded-b-lg space-y-2 transition-colors ${
-              snapshot.isDraggingOver ? 'bg-brand-50 border-brand-300' : 'bg-gray-50 border-gray-200'
+              snapshot.isDraggingOver ? 'bg-brand-50 border-brand-300' : 'bg-gray-50 border-line'
             }`}
           >
             {candidates.map((candidate, index) => (

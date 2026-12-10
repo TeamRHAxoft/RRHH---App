@@ -79,7 +79,7 @@ export default function HistoryView() {
   return (
     <div className="p-4 max-w-3xl mx-auto">
       <div className="mb-6">
-        <h2 className="text-lg font-semibold text-gray-800">Historial de semanas</h2>
+        <h2 className="text-lg font-semibold text-brand-500">Historial de semanas</h2>
         <p className="text-sm text-gray-500">{weeks.length} semanas registradas</p>
       </div>
 
@@ -91,7 +91,7 @@ export default function HistoryView() {
           const total = weekTasks.length
 
           return (
-            <div key={week} className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+            <div key={week} className="bg-white rounded-xl border border-line overflow-hidden">
               <button
                 onClick={() => toggleWeek(week)}
                 className="w-full flex items-center justify-between p-4 hover:bg-gray-50 transition-colors"

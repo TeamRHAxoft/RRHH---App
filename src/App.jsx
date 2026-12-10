@@ -45,30 +45,12 @@ export default function App() {
     )
   }
 
-  if (!session) return <Login />
+  const previewLogin = import.meta.env.DEV && new URLSearchParams(window.location.search).has('ver-login')
+  if (!session || previewLogin) return <Login />
 
   return (
-    <div className="min-h-screen flex flex-col bg-gray-50">
-      <Header user={session.user} />
-
-      <nav className="bg-white border-b border-gray-200 px-6">
-        <div className="flex gap-1">
-          {TABS.map(({ id, label, icon: Icon }) => (
-            <button
-              key={id}
-              onClick={() => setActiveTab(id)}
-              className={`flex items-center gap-2 px-4 py-3 text-sm font-medium border-b-2 transition-colors ${
-                activeTab === id
-                  ? 'border-brand-600 text-brand-700'
-                  : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-              }`}
-            >
-              <Icon className="w-4 h-4" />
-              {label}
-            </button>
-          ))}
-        </div>
-      </nav>
+    <div className="min-h-screen flex flex-col bg-[#F7FAFC]">
+      <Header user={session.user} tabs={TABS} activeTab={activeTab} onTabChange={setActiveTab} />
 
       <main className="flex-1 overflow-y-auto">
         {activeTab === 'home' && <CalendarView user={session.user} />}

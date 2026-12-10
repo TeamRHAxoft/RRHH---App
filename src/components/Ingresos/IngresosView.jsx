@@ -17,7 +17,7 @@ export default function IngresosView() {
             className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
               activeTab === 'general'
                 ? 'bg-brand-600 text-white'
-                : 'bg-white border border-gray-200 text-gray-600 hover:border-brand-300 hover:text-brand-600'
+                : 'bg-white border border-line text-gray-600 hover:border-brand-300 hover:text-brand-600'
             }`}
           >
             Ingresos
@@ -27,7 +27,7 @@ export default function IngresosView() {
             className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
               activeTab === 'academia'
                 ? 'bg-brand-600 text-white'
-                : 'bg-white border border-gray-200 text-gray-600 hover:border-brand-300 hover:text-brand-600'
+                : 'bg-white border border-line text-gray-600 hover:border-brand-300 hover:text-brand-600'
             }`}
           >
             Academia
@@ -37,7 +37,7 @@ export default function IngresosView() {
         <select
           value={year}
           onChange={(e) => setYear(Number(e.target.value))}
-          className="border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-brand-400 bg-white"
+          className="border border-line rounded-lg px-3 py-2 text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-brand-400 bg-white"
         >
           {YEARS.map((y) => <option key={y} value={y}>{y}</option>)}
         </select>

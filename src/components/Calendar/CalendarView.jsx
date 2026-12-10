@@ -361,16 +361,16 @@ export default function CalendarView({ user }) {
 
   return (
     <div className="p-4 flex flex-col gap-4">
-      <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+      <div className="bg-white rounded-xl border border-line overflow-hidden">
         <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
-          <h2 className="text-base font-semibold text-gray-800 capitalize">
+          <h2 className="text-base font-semibold text-brand-500 capitalize">
             {format(currentMonth, "MMMM yyyy", { locale: es })}
           </h2>
           <div className="flex items-center gap-1">
             <button onClick={() => setCurrentMonth(subMonths(currentMonth, 1))} className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-500">
               <ChevronLeft className="w-4 h-4" />
             </button>
-            <button onClick={() => setCurrentMonth(new Date())} className="text-xs px-3 py-1.5 rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50">Hoy</button>
+            <button onClick={() => setCurrentMonth(new Date())} className="text-xs px-3 py-1.5 rounded-lg border border-line text-gray-600 hover:bg-gray-50">Hoy</button>
             <button onClick={() => setCurrentMonth(addMonths(currentMonth, 1))} className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-500">
               <ChevronRight className="w-4 h-4" />
             </button>
@@ -391,7 +391,7 @@ export default function CalendarView({ user }) {
       </div>
 
       {selectedDay && (
-        <div className="bg-white rounded-xl border border-gray-200 p-4">
+        <div className="bg-white rounded-xl border border-line p-4">
           <div className="flex items-center justify-between mb-3">
             <h3 className="font-semibold text-gray-800 capitalize">
               {format(selectedDay, "EEEE d 'de' MMMM", { locale: es })}

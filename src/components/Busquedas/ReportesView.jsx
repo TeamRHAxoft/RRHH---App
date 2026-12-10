@@ -68,7 +68,7 @@ export default function ReportesView() {
       {/* Stat cards */}
       <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
         {STAT_CARDS.map(({ label, value, icon: Icon, color }) => (
-          <div key={label} className="bg-white rounded-xl border border-gray-200 p-4">
+          <div key={label} className="bg-white rounded-xl border border-line p-4">
             <div className={`inline-flex p-2 rounded-lg ${color} mb-2`}>
               <Icon className="w-4 h-4" />
             </div>
@@ -80,7 +80,7 @@ export default function ReportesView() {
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* Funnel by stage */}
-        <div className="bg-white rounded-xl border border-gray-200 p-4">
+        <div className="bg-white rounded-xl border border-line p-4">
           <h3 className="font-semibold text-gray-800 mb-4">Candidatos por etapa</h3>
           {candidates.length === 0 ? (
             <p className="text-sm text-gray-400 text-center py-8">Sin datos todavía</p>
@@ -100,7 +100,7 @@ export default function ReportesView() {
         </div>
 
         {/* By consultora */}
-        <div className="bg-white rounded-xl border border-gray-200 p-4">
+        <div className="bg-white rounded-xl border border-line p-4">
           <h3 className="font-semibold text-gray-800 mb-4">Candidatos por consultora</h3>
           {consultoraData.length === 0 ? (
             <p className="text-sm text-gray-400 text-center py-8">Sin datos todavía</p>
@@ -130,7 +130,7 @@ export default function ReportesView() {
       </div>
 
       {/* Per search detail */}
-      <div className="bg-white rounded-xl border border-gray-200 p-4">
+      <div className="bg-white rounded-xl border border-line p-4">
         <h3 className="font-semibold text-gray-800 mb-4">Detalle por búsqueda</h3>
         {searches.length === 0 ? (
           <p className="text-sm text-gray-400 text-center py-4">Sin búsquedas todavía</p>

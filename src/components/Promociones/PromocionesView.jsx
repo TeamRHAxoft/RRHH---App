@@ -239,10 +239,10 @@ function ReporteModal({ rows, year, onClose }) {
           {total > 0 && (
             <div>
               <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">Detalle</p>
-              <div className="border border-gray-200 rounded-xl overflow-hidden">
+              <div className="border border-line rounded-xl overflow-hidden">
                 <table className="w-full text-sm">
                   <thead>
-                    <tr className="bg-gray-50 border-b border-gray-200">
+                    <tr className="bg-gray-50 border-b border-line">
                       <th className="text-left px-3 py-2 text-xs text-gray-500 font-medium">Nombre</th>
                       <th className="text-left px-3 py-2 text-xs text-gray-500 font-medium">Área actual</th>
                       <th className="text-center px-3 py-2 text-xs text-gray-500 font-medium">Prueba</th>
@@ -326,7 +326,7 @@ export default function PromocionesView() {
     <div className="p-6 max-w-full">
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h2 className="text-xl font-bold text-gray-800">Promociones Internas</h2>
+          <h2 className="text-xl font-bold text-brand-500">Promociones Internas</h2>
           <p className="text-sm text-gray-500 mt-0.5">Seguimiento de colaboradores promovidos</p>
         </div>
         <select
@@ -338,7 +338,7 @@ export default function PromocionesView() {
         </select>
       </div>
 
-      <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+      <div className="bg-white rounded-xl border border-line overflow-hidden">
         <div className="flex items-center justify-between p-4 border-b border-gray-100">
           <p className="text-sm text-gray-500">{rows.length} registro{rows.length !== 1 ? 's' : ''} en {year}</p>
           <div className="flex gap-2">

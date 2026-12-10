@@ -202,7 +202,7 @@ export default function WeeklyBoard({ user }) {
       <div className="flex items-center justify-between mb-4 flex-wrap gap-3">
         <div className="flex items-center gap-3">
           <div>
-            <h2 className="text-lg font-semibold text-gray-800">
+            <h2 className="text-lg font-semibold text-brand-500">
               {isCurrentWeek ? 'Semana Actual' : weekOffset < 0 ? 'Semana Anterior' : 'Semana Siguiente'}
             </h2>
             <p className="text-sm text-gray-500 capitalize">{weekLabel}</p>
@@ -211,7 +211,7 @@ export default function WeeklyBoard({ user }) {
         <div className="flex items-center gap-2">
           <button
             onClick={() => setWeekOffset((w) => w - 1)}
-            className="p-2 rounded-lg border border-gray-200 hover:bg-gray-50 text-gray-600"
+            className="p-2 rounded-lg border border-line hover:bg-gray-50 text-gray-600"
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
@@ -225,7 +225,7 @@ export default function WeeklyBoard({ user }) {
           )}
           <button
             onClick={() => setWeekOffset((w) => w + 1)}
-            className="p-2 rounded-lg border border-gray-200 hover:bg-gray-50 text-gray-600"
+            className="p-2 rounded-lg border border-line hover:bg-gray-50 text-gray-600"
           >
             <ChevronRight className="w-4 h-4" />
           </button>

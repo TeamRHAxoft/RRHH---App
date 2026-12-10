@@ -69,7 +69,7 @@ export default function SelectionBoard() {
     <div className="p-4 flex flex-col" style={{ minHeight: 0 }}>
       <div className="flex items-center justify-between mb-4">
         <div>
-          <h2 className="text-lg font-semibold text-gray-800">Pipeline de Selección</h2>
+          <h2 className="text-lg font-semibold text-brand-500">Pipeline de Selección</h2>
           <p className="text-sm text-gray-500">{candidates.length} candidatos en proceso</p>
         </div>
         <button

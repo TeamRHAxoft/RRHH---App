@@ -61,7 +61,7 @@ export default function SearchCard({ search, candidates, onRefresh }) {
   const stagesWithCandidates = STAGES.filter((s) => candidates.some((c) => c.stage === s))
 
   return (
-    <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+    <div className="bg-white rounded-xl border border-line overflow-hidden">
       <div
         className="flex items-center justify-between p-4 cursor-pointer hover:bg-gray-50"
         onClick={() => setExpanded(!expanded)}
@@ -147,7 +147,7 @@ export default function SearchCard({ search, candidates, onRefresh }) {
                             type="date"
                             value={c.stage_date || ''}
                             onChange={(e) => handleUpdate(c.id, { stage_date: e.target.value || null })}
-                            className="text-xs border border-gray-200 rounded-lg px-2 py-1 text-gray-500 focus:outline-none focus:ring-1 focus:ring-brand-400"
+                            className="text-xs border border-line rounded-lg px-2 py-1 text-gray-500 focus:outline-none focus:ring-1 focus:ring-brand-400"
                             title="Fecha en esta etapa"
                           />
 

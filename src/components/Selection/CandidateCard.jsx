@@ -13,7 +13,7 @@ export default function CandidateCard({ candidate, index, onClick }) {
           className={`bg-white rounded-lg p-3 border cursor-pointer transition-all ${
             snapshot.isDragging
               ? 'border-brand-400 shadow-lg rotate-1'
-              : 'border-gray-200 hover:border-brand-300 hover:shadow-sm'
+              : 'border-line hover:border-brand-300 hover:shadow-sm'
           }`}
         >
           <div className="flex items-start gap-2">

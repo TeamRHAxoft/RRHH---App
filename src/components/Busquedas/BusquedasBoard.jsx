@@ -22,7 +22,7 @@ export default function BusquedasBoard() {
             className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
               activeTab === id
                 ? 'bg-brand-600 text-white'
-                : 'bg-white border border-gray-200 text-gray-600 hover:border-brand-300 hover:text-brand-600'
+                : 'bg-white border border-line text-gray-600 hover:border-brand-300 hover:text-brand-600'
             }`}
           >
             <Icon className="w-4 h-4" />
