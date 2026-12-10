@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { supabase } from '../../lib/supabase'
 import {
   format, startOfMonth, endOfMonth, startOfWeek, endOfWeek,
@@ -29,7 +29,7 @@ function getWeekStart(date) {
   return format(startOfWeek(date, { weekStartsOn: 1 }), 'yyyy-MM-dd')
 }
 
-function AddTaskModal({ date, currentUser, profiles, onClose, onAdded }) {
+function AddTaskPanel({ date, currentUser, profiles, onClose, onAdded }) {
   const [form, setForm] = useState({
     title: '',
     description: '',
@@ -37,6 +37,9 @@ function AddTaskModal({ date, currentUser, profiles, onClose, onAdded }) {
     assigned_to: currentUser || '',
   })
   const [loading, setLoading] = useState(false)
+  const titleRef = useRef(null)
+
+  useEffect(() => { titleRef.current?.focus() }, [])
 
   useEffect(() => {
     if (currentUser) setForm((f) => ({ ...f, assigned_to: currentUser }))
@@ -56,9 +59,9 @@ function AddTaskModal({ date, currentUser, profiles, onClose, onAdded }) {
   }
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-2xl shadow-xl w-full max-w-md">
-        <div className="flex items-center justify-between p-5 border-b">
+    <div className="bg-white rounded-xl border border-line border-t-4 border-t-brand-500">
+      <div>
+        <div className="flex items-center justify-between px-4 py-3 border-b border-line">
           <div>
             <h3 className="font-semibold text-gray-800">Nueva tarea</h3>
             <p className="text-xs text-gray-400 mt-0.5 capitalize">
@@ -67,10 +70,11 @@ function AddTaskModal({ date, currentUser, profiles, onClose, onAdded }) {
           </div>
           <button onClick={onClose} className="text-gray-400 hover:text-gray-600"><X className="w-5 h-5" /></button>
         </div>
-        <form onSubmit={handleSubmit} className="p-5 space-y-4">
+        <form onSubmit={handleSubmit} className="p-4 space-y-3">
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Tarea *</label>
             <input
+              ref={titleRef}
               type="text"
               required
               value={form.title}
@@ -360,134 +364,147 @@ export default function CalendarView({ user }) {
   const selectedDayTasks = selectedDay ? getTasksForDay(selectedDay) : []
 
   return (
-    <div className="p-4 flex flex-col gap-4">
-      <div className="bg-white rounded-xl border border-line overflow-hidden">
-        <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
-          <h2 className="text-base font-semibold text-brand-500 capitalize">
-            {format(currentMonth, "MMMM yyyy", { locale: es })}
-          </h2>
-          <div className="flex items-center gap-1">
-            <button onClick={() => setCurrentMonth(subMonths(currentMonth, 1))} className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-500">
-              <ChevronLeft className="w-4 h-4" />
-            </button>
-            <button onClick={() => setCurrentMonth(new Date())} className="text-xs px-3 py-1.5 rounded-lg border border-line text-gray-600 hover:bg-gray-50">Hoy</button>
-            <button onClick={() => setCurrentMonth(addMonths(currentMonth, 1))} className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-500">
-              <ChevronRight className="w-4 h-4" />
-            </button>
+    <div className="p-4 flex flex-col xl:flex-row gap-4 items-start">
+      <div className="flex-1 min-w-0 w-full flex flex-col gap-4">
+        <div className="bg-white rounded-xl border border-line overflow-hidden">
+          <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
+            <h2 className="text-base font-semibold text-brand-500 capitalize">
+              {format(currentMonth, "MMMM yyyy", { locale: es })}
+            </h2>
+            <div className="flex items-center gap-1">
+              <button onClick={() => setCurrentMonth(subMonths(currentMonth, 1))} className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-500">
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+              <button onClick={() => setCurrentMonth(new Date())} className="text-xs px-3 py-1.5 rounded-lg border border-line text-gray-600 hover:bg-gray-50">Hoy</button>
+              <button onClick={() => setCurrentMonth(addMonths(currentMonth, 1))} className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-500">
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
           </div>
+          <div className="grid grid-cols-7 border-b border-gray-100">
+            {['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'].map((d) => (
+              <div key={d} className="py-2 text-center text-xs font-medium text-gray-400 border-r last:border-r-0">{d}</div>
+            ))}
+          </div>
+          {loading ? (
+            <div className="h-64 flex items-center justify-center text-gray-400 text-sm">Cargando...</div>
+          ) : (
+            <DragDropContext onDragEnd={onDragEnd}>
+              <div>{renderDays()}</div>
+            </DragDropContext>
+          )}
         </div>
-        <div className="grid grid-cols-7 border-b border-gray-100">
-          {['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'].map((d) => (
-            <div key={d} className="py-2 text-center text-xs font-medium text-gray-400 border-r last:border-r-0">{d}</div>
+        <div className="flex items-center gap-4 text-xs text-gray-500 px-1">
+          {[['bg-amber-400', 'Por hacer'], ['bg-blue-400', 'En progreso'], ['bg-green-400', 'Hecho']].map(([color, label]) => (
+            <div key={label} className="flex items-center gap-1.5">
+              <div className={`w-2 h-2 rounded-full ${color}`} />
+              {label}
+            </div>
           ))}
         </div>
-        {loading ? (
-          <div className="h-64 flex items-center justify-center text-gray-400 text-sm">Cargando...</div>
-        ) : (
-          <DragDropContext onDragEnd={onDragEnd}>
-            <div>{renderDays()}</div>
-          </DragDropContext>
-        )}
       </div>
 
       {selectedDay && (
-        <div className="bg-white rounded-xl border border-line p-4">
-          <div className="flex items-center justify-between mb-3">
-            <h3 className="font-semibold text-gray-800 capitalize">
-              {format(selectedDay, "EEEE d 'de' MMMM", { locale: es })}
-            </h3>
-            <button
-              onClick={() => setShowAddModal(true)}
-              className="flex items-center gap-1.5 text-sm bg-brand-600 hover:bg-brand-700 text-white px-3 py-1.5 rounded-lg font-medium transition-colors"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              Agregar tarea
-            </button>
-          </div>
-          {selectedDayTasks.length === 0 ? (
-            <p className="text-sm text-gray-400">No hay tareas pendientes para este día.</p>
-          ) : (
-            <div className="space-y-2">
-              {selectedDayTasks.map((task) => {
-                const currentProfile = profiles.find(p => p.id === user?.id)
-                const isOwn = task.assigned_to === currentProfile?.display_name
-                const assignedToMe = isOwn && task.created_by && task.created_by !== task.assigned_to
-                const assignedByMe = task.created_by === currentProfile?.display_name && !isOwn
-                return (
-                  <div key={task.id} className={`flex items-start gap-3 p-2 rounded-lg group ${DETAIL_STYLES[task.status] || DETAIL_STYLES['Por hacer']}`}>
-                    <div className={`w-2 h-2 rounded-full mt-1.5 flex-shrink-0 ${STATUS_COLORS[task.status]}`} />
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-start justify-between gap-2">
-                        <p className="text-sm font-medium text-gray-800">{task.title}</p>
-                        <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0">
-                          <button
-                            onClick={() => handleMoveTaskWeek(task, -1)}
-                            title="Semana anterior"
-                            className="text-gray-400 hover:text-brand-500"
-                          >
-                            <ChevronLeft className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            onClick={() => handleMoveTaskWeek(task, 1)}
-                            title="Semana siguiente"
-                            className="text-gray-400 hover:text-brand-500"
-                          >
-                            <ChevronRight className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            onClick={() => setEditingTask(task)}
-                            title="Editar"
-                            className="text-gray-400 hover:text-brand-500"
-                          >
-                            <Pencil className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            onClick={() => handleDeleteTask(task.id)}
-                            title="Eliminar"
-                            className="text-gray-400 hover:text-red-400"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+        <aside className="w-full xl:w-96 shrink-0 flex flex-col gap-4 xl:sticky xl:top-4">
+          {showAddModal && (
+            <AddTaskPanel
+              key={format(selectedDay, 'yyyy-MM-dd')}
+              date={selectedDay}
+              currentUser={profiles.find(p => p.id === user?.id)?.display_name || ''}
+              profiles={profiles}
+              onClose={() => setShowAddModal(false)}
+              onAdded={() => { fetchTasks(); setShowAddModal(false) }}
+            />
+          )}
+          <div className="bg-white rounded-xl border border-line p-4">
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="font-semibold text-gray-800 capitalize">
+                {format(selectedDay, "EEEE d 'de' MMMM", { locale: es })}
+              </h3>
+              <button
+                onClick={() => setShowAddModal(true)}
+                className="flex items-center gap-1.5 text-sm bg-brand-600 hover:bg-brand-700 text-white px-3 py-1.5 rounded-lg font-medium transition-colors"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                Agregar tarea
+              </button>
+            </div>
+            {selectedDayTasks.length === 0 ? (
+              <p className="text-sm text-gray-400">No hay tareas pendientes para este día.</p>
+            ) : (
+              <div className="space-y-2">
+                {selectedDayTasks.map((task) => {
+                  const currentProfile = profiles.find(p => p.id === user?.id)
+                  const isOwn = task.assigned_to === currentProfile?.display_name
+                  const assignedToMe = isOwn && task.created_by && task.created_by !== task.assigned_to
+                  const assignedByMe = task.created_by === currentProfile?.display_name && !isOwn
+                  return (
+                    <div key={task.id} className={`flex items-start gap-3 p-2 rounded-lg group ${DETAIL_STYLES[task.status] || DETAIL_STYLES['Por hacer']}`}>
+                      <div className={`w-2 h-2 rounded-full mt-1.5 flex-shrink-0 ${STATUS_COLORS[task.status]}`} />
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-start justify-between gap-2">
+                          <p className="text-sm font-medium text-gray-800">{task.title}</p>
+                          <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0">
+                            <button
+                              onClick={() => handleMoveTaskWeek(task, -1)}
+                              title="Semana anterior"
+                              className="text-gray-400 hover:text-brand-500"
+                            >
+                              <ChevronLeft className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              onClick={() => handleMoveTaskWeek(task, 1)}
+                              title="Semana siguiente"
+                              className="text-gray-400 hover:text-brand-500"
+                            >
+                              <ChevronRight className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              onClick={() => setEditingTask(task)}
+                              title="Editar"
+                              className="text-gray-400 hover:text-brand-500"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              onClick={() => handleDeleteTask(task.id)}
+                              title="Eliminar"
+                              className="text-gray-400 hover:text-red-400"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                        {task.description && <p className="text-xs text-gray-500 mt-0.5">{task.description}</p>}
+                        <div className="flex items-center gap-2 mt-1 flex-wrap">
+                          {task.assigned_to && (
+                            <span className={`text-xs font-medium ${isOwn ? 'text-brand-600' : 'text-gray-500'}`}>
+                              {task.assigned_to}
+                            </span>
+                          )}
+                          {assignedToMe && (
+                            <span className="text-xs bg-orange-50 text-orange-600 border border-orange-200 px-1.5 py-0.5 rounded-full font-medium">
+                              ← de {task.created_by}
+                            </span>
+                          )}
+                          {assignedByMe && (
+                            <span className="text-xs bg-brand-50 text-brand-500 border border-brand-200 px-1.5 py-0.5 rounded-full font-medium">
+                              → vos
+                            </span>
+                          )}
                         </div>
                       </div>
-                      {task.description && <p className="text-xs text-gray-500 mt-0.5">{task.description}</p>}
-                      <div className="flex items-center gap-2 mt-1 flex-wrap">
-                        {task.assigned_to && (
-                          <span className={`text-xs font-medium ${isOwn ? 'text-brand-600' : 'text-gray-500'}`}>
-                            {task.assigned_to}
-                          </span>
-                        )}
-                        {assignedToMe && (
-                          <span className="text-xs bg-orange-50 text-orange-600 border border-orange-200 px-1.5 py-0.5 rounded-full font-medium">
-                            ← de {task.created_by}
-                          </span>
-                        )}
-                        {assignedByMe && (
-                          <span className="text-xs bg-brand-50 text-brand-500 border border-brand-200 px-1.5 py-0.5 rounded-full font-medium">
-                            → vos
-                          </span>
-                        )}
-                      </div>
+                      <span className={`text-xs px-2 py-0.5 rounded-full font-medium flex-shrink-0 ${STATUS_TEXT[task.status]}`}>
+                        {task.status}
+                      </span>
                     </div>
-                    <span className={`text-xs px-2 py-0.5 rounded-full font-medium flex-shrink-0 ${STATUS_TEXT[task.status]}`}>
-                      {task.status}
-                    </span>
-                  </div>
-                )
-              })}
-            </div>
-          )}
-        </div>
-      )}
-
-      <div className="flex items-center gap-4 text-xs text-gray-500 px-1">
-        {[['bg-amber-400', 'Por hacer'], ['bg-blue-400', 'En progreso'], ['bg-green-400', 'Hecho']].map(([color, label]) => (
-          <div key={label} className="flex items-center gap-1.5">
-            <div className={`w-2 h-2 rounded-full ${color}`} />
-            {label}
+                  )
+                })}
+              </div>
+            )}
           </div>
-        ))}
-      </div>
+        </aside>
+      )}
 
       {editingTask && (
         <EditTaskModal
@@ -498,16 +515,6 @@ export default function CalendarView({ user }) {
             setTasks((prev) => prev.map((t) => t.id === updated.id ? updated : t))
             setEditingTask(null)
           }}
-        />
-      )}
-
-      {showAddModal && selectedDay && (
-        <AddTaskModal
-          date={selectedDay}
-          currentUser={profiles.find(p => p.id === user?.id)?.display_name || ''}
-          profiles={profiles}
-          onClose={() => setShowAddModal(false)}
-          onAdded={() => { fetchTasks(); setShowAddModal(false) }}
         />
       )}
     </div>
