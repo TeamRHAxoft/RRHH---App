@@ -154,12 +154,13 @@ export default function Header({ user, tabs = [], activeTab, onTabChange }) {
           <Logo src="/logo-talent-blanco.png" alt="Talent" className="h-6" divider dark />
         </div>
 
-        <nav className="order-last basis-full xl:order-none xl:basis-auto xl:flex-1 xl:min-w-0 xl:flex-nowrap xl:overflow-x-auto scrollbar-hide flex flex-wrap items-stretch self-stretch xl:border-0 border-t border-white/15 -mx-2 xl:mx-0">
+        {/* En pantallas chicas las solapas van debajo de la barra; en grandes, en la columna lateral */}
+        <nav className="lg:hidden order-last basis-full flex items-stretch overflow-x-auto scrollbar-hide border-t border-white/15 -mx-2">
           {tabs.map(({ id, label }) => (
             <button
               key={id}
               onClick={() => onTabChange?.(id)}
-              className={`px-3 py-3 xl:py-0 text-sm whitespace-nowrap border-b-2 transition-colors ${
+              className={`px-3 py-3 text-sm whitespace-nowrap border-b-2 transition-colors ${
                 activeTab === id
                   ? 'border-brand-500 text-white font-semibold'
                   : 'border-transparent text-white/80 hover:text-white'
@@ -170,8 +171,8 @@ export default function Header({ user, tabs = [], activeTab, onTabChange }) {
           ))}
         </nav>
 
-        <div className="flex items-center gap-1 shrink-0 ml-auto xl:ml-0">
-          <div className="hidden 2xl:flex items-center gap-1 group mr-1">
+        <div className="flex items-center gap-1 shrink-0 ml-auto">
+          <div className="hidden md:flex items-center gap-1 group mr-1">
             <span className="text-sm text-white/70">{displayName || user?.email}</span>
             <button
               onClick={() => setShowEditName(true)}

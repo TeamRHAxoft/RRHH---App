@@ -9,7 +9,8 @@ import IngresosView from './components/Ingresos/IngresosView'
 import DesempenoView from './components/Desempeno/DesempenoView'
 import OnboardingView from './components/Onboarding/OnboardingView'
 import PromocionesView from './components/Promociones/PromocionesView'
-import { Home, Search, CalendarDays, UserCheck, ClipboardList, BookOpen, TrendingUp } from 'lucide-react'
+import RecursosView from './components/Recursos/RecursosView'
+import { Home, Search, CalendarDays, UserCheck, ClipboardList, BookOpen, TrendingUp, FolderOpen } from 'lucide-react'
 
 const TABS = [
   { id: 'home', label: 'Inicio', icon: Home },
@@ -19,6 +20,7 @@ const TABS = [
   { id: 'onboarding', label: 'Onboarding', icon: BookOpen },
   { id: 'promociones', label: 'Promociones Internas', icon: TrendingUp },
   { id: 'desempeno', label: 'Evaluación de Desempeño', icon: ClipboardList },
+  { id: 'recursos', label: 'Recursos', icon: FolderOpen },
 ]
 
 export default function App() {
@@ -52,7 +54,28 @@ export default function App() {
     <div className="min-h-screen flex flex-col bg-[#F7FAFC]">
       <Header user={session.user} tabs={TABS} activeTab={activeTab} onTabChange={setActiveTab} />
 
-      <main className="flex-1 overflow-y-auto">
+      <div className="flex-1 flex min-h-0">
+        <aside className="hidden lg:flex flex-col w-60 shrink-0 bg-white border-r border-line">
+          <nav className="sticky top-0 flex flex-col gap-0.5 p-3">
+            <p className="px-3 pt-2 pb-3 text-[11px] font-semibold uppercase tracking-[0.1em] text-ink-3">Menú</p>
+            {TABS.map(({ id, label, icon: Icon }) => (
+              <button
+                key={id}
+                onClick={() => setActiveTab(id)}
+                className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-left transition-colors border-l-4 ${
+                  activeTab === id
+                    ? 'bg-brand-50 text-brand-700 font-semibold border-brand-500'
+                    : 'text-ink-2 hover:bg-gray-50 hover:text-ink border-transparent'
+                }`}
+              >
+                <Icon className={`w-4 h-4 shrink-0 ${activeTab === id ? 'text-brand-500' : 'text-ink-3'}`} />
+                {label}
+              </button>
+            ))}
+          </nav>
+        </aside>
+
+      <main className="flex-1 min-w-0 overflow-y-auto">
         {activeTab === 'home' && <CalendarView user={session.user} />}
         {activeTab === 'weekly' && <WeeklyBoard user={session.user} />}
         {activeTab === 'busquedas' && <BusquedasBoard />}
@@ -60,7 +83,9 @@ export default function App() {
         {activeTab === 'desempeno' && <DesempenoView />}
         {activeTab === 'promociones' && <PromocionesView />}
         {activeTab === 'onboarding' && <OnboardingView />}
+        {activeTab === 'recursos' && <RecursosView user={session.user} />}
       </main>
+      </div>
     </div>
   )
 }
