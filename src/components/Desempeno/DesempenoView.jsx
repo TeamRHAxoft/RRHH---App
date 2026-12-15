@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '../../lib/supabase'
 import { Plus, Trash2 } from 'lucide-react'
+import ExportButtons from '../common/ExportButtons'
+import { DESEMPENO_COLUMNS, asColumns } from '../../lib/columns'
 
 const AREAS = ['Desarrollo', 'Comercial', 'Administración', 'Backoffice', 'Servicios', 'Tfactura']
 
@@ -391,6 +393,22 @@ export default function DesempenoView() {
           <h2 className="text-xl font-bold text-brand-500">Evaluación de Desempeño Anual</h2>
           <p className="text-sm text-gray-500 mt-0.5">Octubre / noviembre — seguimiento por área y equipo</p>
         </div>
+        <div className="flex items-center gap-2 flex-wrap">
+        <ExportButtons
+          getExport={async () => {
+            const { data, error } = await supabase.from('evaluacion_desempeno').select('*')
+              .eq('year', year).eq('tipo', 'evaluacion_anual').is('trimestre', null)
+              .order('area').order('created_at')
+            if (error) throw error
+            const rows = data || []
+            return {
+              fileName: `Evaluacion de desempeno ${year}`,
+              title: `Evaluación de desempeño ${year}`,
+              subtitle: `${rows.length} equipos`,
+              sections: [{ sheetName: 'Desempeño', columns: asColumns(DESEMPENO_COLUMNS), rows }],
+            }
+          }}
+        />
         <select
           value={year}
           onChange={(e) => setYear(Number(e.target.value))}
@@ -398,6 +416,7 @@ export default function DesempenoView() {
         >
           {years.map((y) => <option key={y} value={y}>{y}</option>)}
         </select>
+        </div>
       </div>
 
       <div className="space-y-4">

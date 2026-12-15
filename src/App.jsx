@@ -10,16 +10,18 @@ import DesempenoView from './components/Desempeno/DesempenoView'
 import OnboardingView from './components/Onboarding/OnboardingView'
 import PromocionesView from './components/Promociones/PromocionesView'
 import RecursosView from './components/Recursos/RecursosView'
-import { Home, Search, CalendarDays, UserCheck, ClipboardList, BookOpen, TrendingUp, FolderOpen } from 'lucide-react'
+import ReportesGeneralView from './components/Reportes/ReportesView'
+import { Home, Search, CalendarDays, UserCheck, ClipboardList, BookOpen, TrendingUp, FolderOpen, BarChart3 } from 'lucide-react'
 
 const TABS = [
   { id: 'home', label: 'Inicio', icon: Home },
   { id: 'weekly', label: 'Semana', icon: CalendarDays },
   { id: 'busquedas', label: 'Búsquedas', icon: Search },
-  { id: 'ingresos', label: 'Ingresos', icon: UserCheck },
+  { id: 'ingresos', label: 'Ingresos y Egresos', icon: UserCheck },
   { id: 'onboarding', label: 'Onboarding', icon: BookOpen },
   { id: 'promociones', label: 'Promociones Internas', icon: TrendingUp },
   { id: 'desempeno', label: 'Evaluación de Desempeño', icon: ClipboardList },
+  { id: 'reportes', label: 'Reportes', icon: BarChart3 },
   { id: 'recursos', label: 'Recursos', icon: FolderOpen },
 ]
 
@@ -83,6 +85,7 @@ export default function App() {
         {activeTab === 'desempeno' && <DesempenoView />}
         {activeTab === 'promociones' && <PromocionesView />}
         {activeTab === 'onboarding' && <OnboardingView />}
+        {activeTab === 'reportes' && <ReportesGeneralView />}
         {activeTab === 'recursos' && <RecursosView user={session.user} />}
       </main>
       </div>

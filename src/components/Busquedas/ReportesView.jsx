@@ -2,6 +2,8 @@ import { useState, useEffect } from 'react'
 import { supabase } from '../../lib/supabase'
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from 'recharts'
 import { Users, Briefcase, TrendingUp, Building2 } from 'lucide-react'
+import ExportButtons from '../common/ExportButtons'
+import { CANDIDATO_COLUMNS, asColumns, candidatosConBusqueda } from '../../lib/columns'
 
 const STAGES = [
   'CV Recibido', 'Screening', 'Test', 'Entrevista con Líder',
@@ -65,6 +67,29 @@ export default function ReportesView() {
 
   return (
     <div className="space-y-6">
+      <div className="flex justify-end">
+        <ExportButtons
+          getExport={() => ({
+            fileName: 'Reporte de busquedas',
+            title: 'Reporte de búsquedas',
+            sections: [
+              {
+                title: 'Resumen',
+                sheetName: 'Resumen',
+                kpis: STAT_CARDS.map((c) => ({ label: c.label, value: c.value })),
+                columns: [{ key: 'fullStage', header: 'Etapa' }, { key: 'cantidad', header: 'Candidatos' }],
+                rows: stageData,
+              },
+              {
+                title: 'Candidatos',
+                sheetName: 'Candidatos',
+                columns: asColumns(CANDIDATO_COLUMNS),
+                rows: candidatosConBusqueda(candidates, searches),
+              },
+            ],
+          })}
+        />
+      </div>
       {/* Stat cards */}
       <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
         {STAT_CARDS.map(({ label, value, icon: Icon, color }) => (

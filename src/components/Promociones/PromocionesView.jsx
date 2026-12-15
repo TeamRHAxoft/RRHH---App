@@ -2,6 +2,8 @@ import { useState, useEffect } from 'react'
 import { supabase } from '../../lib/supabase'
 import { Plus, Trash2, X, BarChart2, Download } from 'lucide-react'
 import { AREAS, SOLICITANTES, PUESTOS } from '../../lib/constants'
+import ExportButtons from '../common/ExportButtons'
+import { PROMOCION_COLUMNS, asColumns } from '../../lib/columns'
 
 function BoolCell({ value, onChange }) {
   return (
@@ -341,7 +343,16 @@ export default function PromocionesView() {
       <div className="bg-white rounded-xl border border-line overflow-hidden">
         <div className="flex items-center justify-between p-4 border-b border-gray-100">
           <p className="text-sm text-gray-500">{rows.length} registro{rows.length !== 1 ? 's' : ''} en {year}</p>
-          <div className="flex gap-2">
+          <div className="flex gap-2 flex-wrap">
+            <ExportButtons
+              disabled={loading}
+              getExport={() => ({
+                fileName: `Promociones internas ${year}`,
+                title: `Promociones internas ${year}`,
+                subtitle: `${rows.length} registros`,
+                sections: [{ sheetName: 'Promociones', columns: asColumns(PROMOCION_COLUMNS), rows }],
+              })}
+            />
             <button
               onClick={() => setShowReporte(true)}
               className="flex items-center gap-2 border border-gray-300 text-gray-700 hover:bg-gray-50 text-sm font-medium px-4 py-2 rounded-lg transition-colors"

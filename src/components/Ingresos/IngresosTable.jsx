@@ -1,91 +1,11 @@
 import { useState, useEffect } from 'react'
+import { BoolCell, DateCell, TextCell, SelectCell } from '../common/TableCells'
 import { supabase } from '../../lib/supabase'
 import { Plus, Trash2 } from 'lucide-react'
 import AddIngresoModal from './AddIngresoModal'
+import ExportButtons from '../common/ExportButtons'
+import { INGRESO_COLUMNS, asColumns } from '../../lib/columns'
 import { AREAS, SOLICITANTES, PUESTOS, FUENTES_RECLUTAMIENTO } from '../../lib/constants'
-
-const BOOL_OPTIONS = [
-  { value: null, label: '—' },
-  { value: true, label: '✓' },
-  { value: false, label: '✗' },
-]
-
-function BoolCell({ value, onChange }) {
-  return (
-    <select
-      value={value === null || value === undefined ? '' : value.toString()}
-      onChange={(e) => {
-        const v = e.target.value === '' ? null : e.target.value === 'true'
-        onChange(v)
-      }}
-      className={`text-center text-sm rounded px-1 py-0.5 border-0 focus:outline-none focus:ring-1 focus:ring-brand-400 cursor-pointer w-12 ${
-        value === true ? 'bg-green-50 text-green-700' :
-        value === false ? 'bg-red-50 text-red-600' :
-        'bg-gray-50 text-gray-400'
-      }`}
-    >
-      <option value="">—</option>
-      <option value="true">✓</option>
-      <option value="false">✗</option>
-    </select>
-  )
-}
-
-function DateCell({ value, onChange }) {
-  return (
-    <input
-      type="date"
-      value={value || ''}
-      onChange={(e) => onChange(e.target.value || null)}
-      className="text-xs border-0 bg-transparent focus:outline-none focus:ring-1 focus:ring-brand-400 rounded px-1 w-32 text-gray-700"
-    />
-  )
-}
-
-function TextCell({ value, onChange }) {
-  const [editing, setEditing] = useState(false)
-  const [local, setLocal] = useState(value || '')
-
-  const handleBlur = () => {
-    setEditing(false)
-    if (local !== (value || '')) onChange(local)
-  }
-
-  if (editing) {
-    return (
-      <input
-        autoFocus
-        value={local}
-        onChange={(e) => setLocal(e.target.value)}
-        onBlur={handleBlur}
-        onKeyDown={(e) => e.key === 'Enter' && handleBlur()}
-        className="text-xs border border-brand-300 rounded px-2 py-1 focus:outline-none w-full min-w-24"
-      />
-    )
-  }
-  return (
-    <span
-      onClick={() => setEditing(true)}
-      className="cursor-pointer text-xs text-gray-700 hover:bg-brand-50 px-1 py-0.5 rounded block min-w-20 min-h-5"
-    >
-      {value || <span className="text-gray-300">—</span>}
-    </span>
-  )
-}
-
-function SelectCell({ value, onChange, options }) {
-  return (
-    <select
-      value={value || ''}
-      onChange={(e) => onChange(e.target.value || null)}
-      className="text-xs border-0 bg-transparent focus:outline-none focus:ring-1 focus:ring-brand-400 rounded pr-5 pl-1 text-gray-700 cursor-pointer w-full appearance-auto"
-      style={{ minWidth: '100px' }}
-    >
-      <option value="">—</option>
-      {options.map((o) => <option key={o} value={o}>{o}</option>)}
-    </select>
-  )
-}
 
 export default function IngresosTable({ tipo, year }) {
   const [rows, setRows] = useState([])
@@ -128,6 +48,19 @@ export default function IngresosTable({ tipo, year }) {
     <div className="bg-white rounded-xl border border-line overflow-hidden">
       <div className="flex items-center justify-between p-4 border-b border-gray-100">
         <p className="text-sm text-gray-500">{rows.length} registros en {year}</p>
+        <div className="flex items-center gap-2 flex-wrap">
+        <ExportButtons
+          disabled={loading}
+          getExport={() => {
+            const titulo = tipo === 'academia' ? 'Ingresos Academia' : 'Ingresos'
+            return {
+              fileName: `${titulo} ${year}`,
+              title: `${titulo} ${year}`,
+              subtitle: `${rows.length} registros`,
+              sections: [{ sheetName: titulo, columns: asColumns(INGRESO_COLUMNS), rows }],
+            }
+          }}
+        />
         <button
           onClick={() => setShowAddModal(true)}
           className="flex items-center gap-2 bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors"
@@ -135,6 +68,7 @@ export default function IngresosTable({ tipo, year }) {
           <Plus className="w-4 h-4" />
           Agregar ingreso
         </button>
+        </div>
       </div>
 
       {loading ? (

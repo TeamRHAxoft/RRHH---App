@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import IngresosTable from './IngresosTable'
+import EgresosTable from './EgresosTable'
 
 const currentYear = new Date().getFullYear()
 const YEARS = Array.from({ length: 5 }, (_, i) => currentYear - i)
@@ -32,6 +33,16 @@ export default function IngresosView() {
           >
             Academia
           </button>
+          <button
+            onClick={() => setActiveTab('egresos')}
+            className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
+              activeTab === 'egresos'
+                ? 'bg-brand-600 text-white'
+                : 'bg-white border border-line text-gray-600 hover:border-brand-300 hover:text-brand-600'
+            }`}
+          >
+            Egresos
+          </button>
         </div>
 
         <select
@@ -43,7 +54,9 @@ export default function IngresosView() {
         </select>
       </div>
 
-      <IngresosTable tipo={activeTab} year={year} />
+      {activeTab === 'egresos'
+        ? <EgresosTable year={year} />
+        : <IngresosTable tipo={activeTab} year={year} />}
     </div>
   )
 }
