@@ -23,7 +23,7 @@ create unique index if not exists turnos_rrhh_horario_unico
 alter table public.turnos_rrhh enable row level security;
 
 -- Cualquier persona con el link puede PEDIR un turno (solo agregar, nunca ver ni cambiar).
--- Días hábiles, de 9 a 18 h, en bloques de 30 minutos, desde hoy hasta 60 días.
+-- Días hábiles, de 10 a 17 h, en bloques de 30 minutos, desde hoy hasta 60 días.
 drop policy if exists "Cualquiera puede pedir turno" on public.turnos_rrhh;
 create policy "Cualquiera puede pedir turno" on public.turnos_rrhh
   for insert to anon, authenticated
@@ -33,7 +33,7 @@ create policy "Cualquiera puede pedir turno" on public.turnos_rrhh
     and fecha >= current_date
     and fecha <= current_date + 60
     and extract(isodow from fecha) between 1 and 5
-    and hora >= '09:00' and hora < '18:00'
+    and hora >= '10:00' and hora < '17:00'
     and extract(minute from hora) in (0, 30)
     and extract(second from hora) = 0
   );

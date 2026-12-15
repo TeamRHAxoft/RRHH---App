@@ -1,8 +1,8 @@
 // Configuración de los pedidos de reunión con RRHH.
 // Los horarios también están controlados en Supabase (supabase/turnos.sql): si se cambian acá, cambiarlos allá.
 
-export const HORA_INICIO = 9   // 9:00
-export const HORA_FIN = 18     // último turno 17:30
+export const HORA_INICIO = 10  // 10:00
+export const HORA_FIN = 17     // último turno 16:30
 export const MINUTOS_TURNO = 30
 export const DIAS_ADELANTE = 30 // hasta cuántos días hacia adelante se puede pedir
 
