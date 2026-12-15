@@ -7,6 +7,12 @@ import { Logo } from '../Layout/Header'
 import { TEMAS, horarios, diasHabiles, toISODate, horaCorta } from '../../lib/turnos'
 import { AREAS } from '../../lib/constants'
 
+// "miércoles 16 de diciembre" → "Miércoles 16 de diciembre"
+const fechaLarga = (d) => {
+  const t = format(d, "EEEE d 'de' MMMM", { locale: es })
+  return t.charAt(0).toUpperCase() + t.slice(1)
+}
+
 // Página pública: cualquier empleado pide una reunión con RRHH sin iniciar sesión.
 export default function PedirTurno() {
   const [paso, setPaso] = useState('tema') // tema | adm | horario | datos | listo
@@ -187,7 +193,7 @@ export default function PedirTurno() {
                 </div>
                 {dia && (
                   <div className="bg-white border border-line rounded-xl p-4">
-                    <p className="text-sm font-semibold text-gray-800 mb-3 capitalize">{format(dia, "EEEE d 'de' MMMM", { locale: es })}</p>
+                    <p className="text-sm font-semibold text-gray-800 mb-3">{fechaLarga(dia)}</p>
                     <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
                       {libres(dia).map((h) => (
                         <button
@@ -222,7 +228,7 @@ export default function PedirTurno() {
             </button>
             <div className="flex items-center gap-2 text-gray-800">
               <Clock className="w-5 h-5 text-brand-500" />
-              <span className="capitalize">{format(dia, "EEEE d 'de' MMMM", { locale: es })}</span>, {hora} h · {tema.id}
+              <span>{fechaLarga(dia)}, {hora} h · {tema.id}</span>
             </div>
             <div className="grid sm:grid-cols-2 gap-4">
               <div>
@@ -256,7 +262,7 @@ export default function PedirTurno() {
             <CheckCircle2 className="w-12 h-12 text-green-500 mx-auto" />
             <h2 className="text-xl font-semibold text-gray-800">¡Listo! Recibimos tu pedido</h2>
             <p className="text-gray-600">
-              <span className="capitalize">{format(dia, "EEEE d 'de' MMMM", { locale: es })}</span> a las {hora} h.
+              {fechaLarga(dia)} a las {hora} h.
               <br />Alguien del equipo de RRHH te va a escribir a <strong>{form.email}</strong> para confirmarlo.
             </p>
             <button
