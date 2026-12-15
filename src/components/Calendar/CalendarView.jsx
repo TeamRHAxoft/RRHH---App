@@ -7,6 +7,8 @@ import {
 import { es } from 'date-fns/locale'
 import { ChevronLeft, ChevronRight, Plus, X, Pencil, Trash2 } from 'lucide-react'
 import { DragDropContext, Droppable, Draggable } from '@hello-pangea/dnd'
+import TurnosPanel, { TurnoItem } from '../Turnos/TurnosPanel'
+import { horaCorta } from '../../lib/turnos'
 
 const STATUS_TEXT = {
   'Por hacer': 'text-amber-700 bg-amber-100',
@@ -221,6 +223,7 @@ export default function CalendarView({ user }) {
   const [showAddModal, setShowAddModal] = useState(false)
   const [editingTask, setEditingTask] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [turnosMes, setTurnosMes] = useState([])
 
   useEffect(() => {
     supabase.from('profiles').select('*').order('display_name')
@@ -249,6 +252,23 @@ export default function CalendarView({ user }) {
     setTasks(data || [])
     if (!silent) setLoading(false)
   }
+
+  useEffect(() => {
+    const desde = format(startOfWeek(startOfMonth(currentMonth), { weekStartsOn: 1 }), 'yyyy-MM-dd')
+    const hasta = format(endOfWeek(endOfMonth(currentMonth), { weekStartsOn: 1 }), 'yyyy-MM-dd')
+    const cargar = () =>
+      supabase.from('turnos_rrhh').select('*').gte('fecha', desde).lte('fecha', hasta)
+        .neq('estado', 'cancelado').order('hora')
+        .then(({ data }) => setTurnosMes(data || []))
+    cargar()
+    const channel = supabase
+      .channel('turnos-calendar')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'turnos_rrhh' }, () => cargar())
+      .subscribe()
+    return () => { supabase.removeChannel(channel) }
+  }, [currentMonth])
+
+  const getTurnosForDay = (day) => turnosMes.filter((t) => t.fecha === format(day, 'yyyy-MM-dd'))
 
   const getTasksForDay = (day) => {
     const dayStr = format(day, 'yyyy-MM-dd')
@@ -321,6 +341,17 @@ export default function CalendarView({ user }) {
                   {droppableProvided.placeholder}
                   {dayTasks.length > 3 && <p className="text-xs text-gray-400 pl-1">+{dayTasks.length - 3} más</p>}
                 </div>
+                {getTurnosForDay(d).map((t) => (
+                  <div
+                    key={t.id}
+                    title={`${t.nombre} · ${t.tema}`}
+                    className={`mt-0.5 text-xs px-1.5 py-0.5 rounded truncate font-medium border ${
+                      t.estado === 'confirmado' ? 'bg-brand-50 text-brand-700 border-brand-200' : 'bg-white text-brand-700 border-dashed border-brand-300'
+                    }`}
+                  >
+                    {horaCorta(t.hora)} {t.nombre.split(' ')[0]}
+                  </div>
+                ))}
               </div>
             )}
           </Droppable>
@@ -362,6 +393,7 @@ export default function CalendarView({ user }) {
   }
 
   const selectedDayTasks = selectedDay ? getTasksForDay(selectedDay) : []
+  const selectedDayTurnos = selectedDay ? getTurnosForDay(selectedDay) : []
 
   return (
     <div className="p-4 flex flex-col xl:flex-row gap-4 items-start">
@@ -404,8 +436,9 @@ export default function CalendarView({ user }) {
         </div>
       </div>
 
+      <aside className="w-full xl:w-96 shrink-0 flex flex-col gap-4 xl:sticky xl:top-4">
       {selectedDay && (
-        <aside className="w-full xl:w-96 shrink-0 flex flex-col gap-4 xl:sticky xl:top-4">
+        <>
           {showAddModal && (
             <AddTaskPanel
               key={format(selectedDay, 'yyyy-MM-dd')}
@@ -502,9 +535,17 @@ export default function CalendarView({ user }) {
                 })}
               </div>
             )}
+            {selectedDayTurnos.length > 0 && (
+              <div className="mt-4 pt-3 border-t border-line space-y-2">
+                <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Reuniones pedidas</p>
+                {selectedDayTurnos.map((t) => <TurnoItem key={t.id} turno={t} compact />)}
+              </div>
+            )}
           </div>
-        </aside>
+        </>
       )}
+        <TurnosPanel />
+      </aside>
 
       {editingTask && (
         <EditTaskModal

@@ -11,6 +11,7 @@ import OnboardingView from './components/Onboarding/OnboardingView'
 import PromocionesView from './components/Promociones/PromocionesView'
 import RecursosView from './components/Recursos/RecursosView'
 import ReportesGeneralView from './components/Reportes/ReportesView'
+import PedirTurno from './components/Turnos/PedirTurno'
 import { Home, Search, CalendarDays, UserCheck, ClipboardList, BookOpen, TrendingUp, FolderOpen, BarChart3 } from 'lucide-react'
 
 const TABS = [
@@ -25,7 +26,14 @@ const TABS = [
   { id: 'recursos', label: 'Recursos', icon: FolderOpen },
 ]
 
+const esPaginaTurnos = new URLSearchParams(window.location.search).has('turno')
+
 export default function App() {
+  if (esPaginaTurnos) return <PedirTurno />
+  return <AppInterna />
+}
+
+function AppInterna() {
   const [session, setSession] = useState(null)
   const [loading, setLoading] = useState(true)
   const [activeTab, setActiveTab] = useState('home')
