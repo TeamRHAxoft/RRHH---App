@@ -12,9 +12,10 @@ import OnboardingView from './components/Onboarding/OnboardingView'
 import PromocionesView from './components/Promociones/PromocionesView'
 import RecursosView from './components/Recursos/RecursosView'
 import IsoView from './components/Iso/IsoView'
+import EventosView from './components/Eventos/EventosView'
 import ReportesGeneralView from './components/Reportes/ReportesView'
 import PedirTurno from './components/Turnos/PedirTurno'
-import { Home, Search, CalendarDays, UserCheck, ClipboardList, BookOpen, TrendingUp, FolderOpen, BarChart3, ShieldCheck, Thermometer } from 'lucide-react'
+import { Home, Search, CalendarDays, UserCheck, ClipboardList, BookOpen, TrendingUp, FolderOpen, BarChart3, ShieldCheck, Thermometer, HandHeart } from 'lucide-react'
 
 const TABS = [
   { id: 'home', label: 'Inicio', icon: Home },
@@ -26,6 +27,7 @@ const TABS = [
   { id: 'desempeno', label: 'Evaluación de Desempeño', icon: ClipboardList },
   { id: 'clima', label: 'Clima laboral', icon: Thermometer },
   { id: 'reportes', label: 'Reportes', icon: BarChart3 },
+  { id: 'eventos', label: 'Eventos y donaciones', icon: HandHeart },
   { id: 'iso', label: 'ISO', icon: ShieldCheck },
   { id: 'recursos', label: 'Recursos', icon: FolderOpen },
 ]
@@ -108,6 +110,7 @@ function AppInterna() {
         {activeTab === 'promociones' && <PromocionesView />}
         {activeTab === 'onboarding' && <OnboardingView />}
         {activeTab === 'reportes' && <ReportesGeneralView />}
+        {activeTab === 'eventos' && <EventosView />}
         {activeTab === 'iso' && <IsoView user={session.user} />}
         {activeTab === 'recursos' && <RecursosView user={session.user} />}
       </main>

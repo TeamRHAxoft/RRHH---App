@@ -3,36 +3,13 @@ import { supabase } from '../../lib/supabase'
 import { Plus, Paperclip, Download, Trash2, X, Search, ShieldCheck, Folder } from 'lucide-react'
 import { fileIcon, formatSize, safeName } from '../../lib/files'
 import ExportButtons from '../common/ExportButtons'
+import CampoTexto from '../common/CampoTexto'
 
 const BUCKET = 'iso'
 const MAX_MB = 50
 const ESTADOS = ['Pendiente', 'Subido']
 const currentYear = new Date().getFullYear()
 const YEARS = Array.from({ length: 5 }, (_, i) => currentYear + 1 - i)
-
-const celda = 'w-full bg-transparent border border-transparent rounded-md px-2 py-1.5 text-sm focus:outline-none focus:border-brand-300 focus:bg-white hover:border-gray-200'
-
-// Texto que se guarda al salir del campo (o con Enter)
-function CampoTexto({ value, placeholder, maxLength, onSave, className = '' }) {
-  const [texto, setTexto] = useState(value || '')
-  const [antes, setAntes] = useState(value)
-  if (value !== antes) { setAntes(value); setTexto(value || '') }
-  const guardar = () => {
-    const limpio = texto.trim()
-    if (limpio !== (value || '')) onSave(limpio)
-  }
-  return (
-    <input
-      value={texto}
-      maxLength={maxLength}
-      placeholder={placeholder}
-      onChange={(e) => setTexto(e.target.value)}
-      onBlur={guardar}
-      onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { setTexto(value || ''); e.currentTarget.blur() } }}
-      className={`${celda} ${className}`}
-    />
-  )
-}
 
 function Fila({ item, estado, archivos, year, autor, onChanged, onRemove }) {
   const [subiendo, setSubiendo] = useState(false)
