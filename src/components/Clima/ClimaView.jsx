@@ -382,7 +382,7 @@ export default function ClimaView({ user }) {
                       <BarChart data={datosGrafico} layout="vertical" stackOffset="expand" margin={{ top: 0, right: 16, left: 10, bottom: 0 }}>
                         <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#EEF1F4" />
                         <XAxis type="number" tickFormatter={(v) => `${Math.round(v * 100)}%`} tick={{ fontSize: 11 }} />
-                        <YAxis type="category" dataKey="name" width={150} tick={{ fontSize: 12 }} />
+                        <YAxis type="category" dataKey="name" width={170} tick={{ fontSize: 12 }} interval={0} />
                         <Tooltip formatter={(v) => `${v}%`} />
                         <Legend wrapperStyle={{ fontSize: 12 }} />
                         <Bar dataKey="Favorable" stackId="a" fill={C_FAV} />
