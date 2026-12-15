@@ -1,6 +1,7 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, Fragment } from 'react'
 import { supabase } from '../../lib/supabase'
-import { Plus, Trash2 } from 'lucide-react'
+import { Plus, Trash2, MessageSquare } from 'lucide-react'
+import ComentariosEquipo from './ComentariosEquipo'
 import ExportButtons from '../common/ExportButtons'
 import { DESEMPENO_COLUMNS, asColumns } from '../../lib/columns'
 
@@ -176,8 +177,10 @@ function AddEquipoModal({ area, year, tipo, trimestre, onClose, onAdded }) {
   )
 }
 
-function AreaTable({ area, year, tipo, trimestre }) {
+function AreaTable({ area, year, tipo, trimestre, autor, userId }) {
   const [rows, setRows] = useState([])
+  const [conteos, setConteos] = useState({})
+  const [abiertos, setAbiertos] = useState({})
   const [loading, setLoading] = useState(true)
   const [showAdd, setShowAdd] = useState(false)
 
@@ -215,6 +218,19 @@ function AreaTable({ area, year, tipo, trimestre }) {
     setLoading(false)
   }
 
+  const idsKey = rows.map((r) => r.id).join(',')
+  useEffect(() => {
+    if (!idsKey) return
+    supabase.from('desempeno_comentarios').select('evaluacion_id').in('evaluacion_id', idsKey.split(','))
+      .then(({ data }) => {
+        const c = {}
+        ;(data || []).forEach((x) => { c[x.evaluacion_id] = (c[x.evaluacion_id] || 0) + 1 })
+        setConteos(c)
+      })
+  }, [idsKey])
+
+  const toggle = (id) => setAbiertos((a) => ({ ...a, [id]: !a[id] }))
+
   const updateField = async (id, field, value) => {
     setRows((prev) => prev.map((r) => r.id === id ? { ...r, [field]: value } : r))
     await supabase.from('evaluacion_desempeno').update({ [field]: value, updated_at: new Date() }).eq('id', id)
@@ -233,7 +249,7 @@ function AreaTable({ area, year, tipo, trimestre }) {
     reclamado: rows.filter((r) => r.estado === 'RECLAMADO').length,
   }
 
-  const H = 'bg-blue-600 text-white text-xs font-semibold px-2 py-2 whitespace-nowrap'
+  const H = 'bg-blue-600 text-white text-xs font-semibold px-2 py-2'
   const CELL = 'px-2 py-1.5 border-b border-gray-100 align-middle'
 
   return (
@@ -273,6 +289,7 @@ function AreaTable({ area, year, tipo, trimestre }) {
               <col className="w-16" />
               <col className="w-16" />
               <col className="w-16" />
+              <col className="w-16" />
               <col className="w-8" />
             </colgroup>
             <thead>
@@ -288,19 +305,21 @@ function AreaTable({ area, year, tipo, trimestre }) {
                 <th className={H + ' text-center'}>EN PROCESO</th>
                 <th className={H + ' text-center'}>RECLAMADO</th>
                 <th className={H + ' text-center'}>Faltan</th>
+                <th className={H + ' text-center'} title="Comentarios sobre los feedbacks"><MessageSquare className="w-3.5 h-3.5 inline" /></th>
                 <th className="bg-gray-100 text-gray-500 text-xs font-semibold px-2 py-2"></th>
               </tr>
             </thead>
             <tbody>
               {rows.length === 0 ? (
                 <tr>
-                  <td colSpan={12} className="text-center text-gray-400 text-sm py-8">
+                  <td colSpan={13} className="text-center text-gray-400 text-sm py-8">
                     Sin datos. Hacé clic en "Agregar".
                   </td>
                 </tr>
               ) : (
                 rows.map((row) => (
-                  <tr key={row.id} className="hover:bg-gray-50">
+                  <Fragment key={row.id}>
+                  <tr className={abiertos[row.id] ? 'bg-brand-50/40' : 'hover:bg-gray-50'}>
                     <td className={CELL + ' font-medium'}>
                       <TextCell value={row.nombre_mando_medio} onChange={(v) => updateField(row.id, 'nombre_mando_medio', v)} />
                     </td>
@@ -355,11 +374,39 @@ function AreaTable({ area, year, tipo, trimestre }) {
                       })()}
                     </td>
                     <td className={CELL + ' text-center'}>
+                      <button
+                        onClick={() => toggle(row.id)}
+                        title="Ver y escribir comentarios"
+                        className={`inline-flex items-center gap-1 text-xs font-medium px-2 py-1 rounded-lg border transition-colors ${
+                          abiertos[row.id] ? 'bg-brand-600 border-brand-600 text-white'
+                            : conteos[row.id] ? 'bg-brand-50 border-brand-200 text-brand-700 hover:bg-brand-100'
+                            : 'border-line text-gray-500 hover:border-brand-300 hover:text-brand-600'
+                        }`}
+                      >
+                        <MessageSquare className="w-3.5 h-3.5" />
+                        {conteos[row.id] || 0}
+                      </button>
+                    </td>
+                    <td className={CELL + ' text-center'}>
                       <button onClick={() => handleDelete(row.id)} className="text-gray-300 hover:text-red-400">
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
                     </td>
                   </tr>
+                  {abiertos[row.id] && (
+                    <tr>
+                      <td colSpan={13} className="p-0 border-b border-gray-100">
+                        <ComentariosEquipo
+                          evaluacionId={row.id}
+                          equipo={row.nombre_mando_medio || 'Equipo'}
+                          autor={autor}
+                          userId={userId}
+                          onCountChange={(n) => setConteos((c) => ({ ...c, [row.id]: n }))}
+                        />
+                      </td>
+                    </tr>
+                  )}
+                  </Fragment>
                 ))
               )}
             </tbody>
@@ -384,10 +431,20 @@ function AreaTable({ area, year, tipo, trimestre }) {
 export default function DesempenoView() {
   const currentYear = new Date().getFullYear()
   const [year, setYear] = useState(currentYear)
+  const [area, setArea] = useState(AREAS[0])
+  const [yo, setYo] = useState({ id: null, nombre: '' })
   const years = Array.from({ length: 4 }, (_, i) => currentYear - 1 + i)
 
+  useEffect(() => {
+    supabase.auth.getUser().then(async ({ data: { user } }) => {
+      if (!user) return
+      const { data: perfil } = await supabase.from('profiles').select('display_name').eq('id', user.id).maybeSingle()
+      setYo({ id: user.id, nombre: perfil?.display_name || user.email })
+    })
+  }, [])
+
   return (
-    <div className="p-6 space-y-6 max-w-7xl mx-auto">
+    <div className="p-6 space-y-6">
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-xl font-bold text-brand-500">Evaluación de Desempeño Anual</h2>
@@ -400,12 +457,25 @@ export default function DesempenoView() {
               .eq('year', year).eq('tipo', 'evaluacion_anual').is('trimestre', null)
               .order('area').order('created_at')
             if (error) throw error
-            const rows = data || []
+            const ids = (data || []).map((r) => r.id)
+            const { data: coms } = ids.length
+              ? await supabase.from('desempeno_comentarios').select('*').in('evaluacion_id', ids).order('created_at')
+              : { data: [] }
+            const porEquipo = {}
+            ;(coms || []).forEach((c) => {
+              const fecha = new Date(c.created_at).toLocaleDateString('es-AR')
+              ;(porEquipo[c.evaluacion_id] = porEquipo[c.evaluacion_id] || []).push(`${c.autor || 'RRHH'} (${fecha}): ${c.texto}`)
+            })
+            const rows = (data || []).map((r) => ({ ...r, comentarios: (porEquipo[r.id] || []).join('\n') }))
             return {
               fileName: `Evaluacion de desempeno ${year}`,
               title: `Evaluación de desempeño ${year}`,
               subtitle: `${rows.length} equipos`,
-              sections: [{ sheetName: 'Desempeño', columns: asColumns(DESEMPENO_COLUMNS), rows }],
+              sections: [{
+                sheetName: 'Desempeño',
+                columns: [...asColumns(DESEMPENO_COLUMNS), { key: 'comentarios', header: 'Comentarios sobre feedback' }],
+                rows,
+              }],
             }
           }}
         />
@@ -419,11 +489,23 @@ export default function DesempenoView() {
         </div>
       </div>
 
-      <div className="space-y-4">
-        {AREAS.map((area) => (
-          <AreaTable key={area} area={area} year={year} tipo="evaluacion_anual" trimestre={null} />
+      <div className="flex gap-2 flex-wrap border-b border-line pb-3">
+        {AREAS.map((a) => (
+          <button
+            key={a}
+            onClick={() => setArea(a)}
+            className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
+              area === a
+                ? 'bg-brand-600 text-white'
+                : 'bg-white border border-line text-gray-600 hover:border-brand-300 hover:text-brand-600'
+            }`}
+          >
+            {a}
+          </button>
         ))}
       </div>
+
+      <AreaTable key={`${area}-${year}`} area={area} year={year} tipo="evaluacion_anual" trimestre={null} autor={yo.nombre} userId={yo.id} />
     </div>
   )
 }
