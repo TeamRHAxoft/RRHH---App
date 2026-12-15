@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
-import { supabase } from './lib/supabase'
+import { supabase, vieneDeRecuperacion } from './lib/supabase'
 import Login from './components/Auth/Login'
-import Header from './components/Layout/Header'
+import Header, { ChangePasswordModal } from './components/Layout/Header'
 import WeeklyBoard from './components/Weekly/WeeklyBoard'
 import CalendarView from './components/Calendar/CalendarView'
 import BusquedasBoard from './components/Busquedas/BusquedasBoard'
@@ -39,14 +39,16 @@ function AppInterna() {
   const [session, setSession] = useState(null)
   const [loading, setLoading] = useState(true)
   const [activeTab, setActiveTab] = useState('home')
+  const [recuperando, setRecuperando] = useState(vieneDeRecuperacion)
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session)
       setLoading(false)
     })
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       setSession(session)
+      if (event === 'PASSWORD_RECOVERY') setRecuperando(true)
     })
     return () => subscription.unsubscribe()
   }, [])
@@ -65,6 +67,13 @@ function AppInterna() {
   return (
     <div className="min-h-screen flex flex-col bg-[#F7FAFC]">
       <Header user={session.user} tabs={TABS} activeTab={activeTab} onTabChange={setActiveTab} />
+      {recuperando && (
+        <ChangePasswordModal
+          titulo="Elegí tu nueva contraseña"
+          aviso="Entraste desde el mail para recuperar la contraseña. Escribí la nueva para terminar."
+          onClose={() => setRecuperando(false)}
+        />
+      )}
 
       <div className="flex-1 flex min-h-0">
         <aside className="hidden lg:flex flex-col w-60 shrink-0 bg-white border-r border-line">

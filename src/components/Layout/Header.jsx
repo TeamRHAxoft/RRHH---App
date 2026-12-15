@@ -3,7 +3,7 @@ import { supabase } from '../../lib/supabase'
 import { LogOut, History, KeyRound, X, Pencil } from 'lucide-react'
 import HistoryPanel from '../History/HistoryPanel'
 
-function ChangePasswordModal({ onClose }) {
+export function ChangePasswordModal({ onClose, titulo = 'Cambiar contraseña', aviso }) {
   const [form, setForm] = useState({ password: '', confirm: '' })
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -26,10 +26,11 @@ function ChangePasswordModal({ onClose }) {
     <div className="fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center z-50 p-4">
       <div className="bg-white rounded-2xl shadow-xl w-full max-w-sm">
         <div className="flex items-center justify-between p-5 border-b">
-          <h3 className="font-semibold text-gray-800">Cambiar contraseña</h3>
+          <h3 className="font-semibold text-gray-800">{titulo}</h3>
           <button onClick={onClose} className="text-gray-400 hover:text-gray-600"><X className="w-5 h-5" /></button>
         </div>
         <form onSubmit={handleSubmit} className="p-5 space-y-4">
+          {aviso && !success && <p className="text-sm text-gray-600">{aviso}</p>}
           {success ? (
             <p className="text-green-600 text-sm text-center font-medium">¡Contraseña actualizada!</p>
           ) : (
