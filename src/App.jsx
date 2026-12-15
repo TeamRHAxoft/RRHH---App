@@ -7,13 +7,14 @@ import CalendarView from './components/Calendar/CalendarView'
 import BusquedasBoard from './components/Busquedas/BusquedasBoard'
 import IngresosView from './components/Ingresos/IngresosView'
 import DesempenoView from './components/Desempeno/DesempenoView'
+import ClimaView from './components/Clima/ClimaView'
 import OnboardingView from './components/Onboarding/OnboardingView'
 import PromocionesView from './components/Promociones/PromocionesView'
 import RecursosView from './components/Recursos/RecursosView'
 import IsoView from './components/Iso/IsoView'
 import ReportesGeneralView from './components/Reportes/ReportesView'
 import PedirTurno from './components/Turnos/PedirTurno'
-import { Home, Search, CalendarDays, UserCheck, ClipboardList, BookOpen, TrendingUp, FolderOpen, BarChart3, ShieldCheck } from 'lucide-react'
+import { Home, Search, CalendarDays, UserCheck, ClipboardList, BookOpen, TrendingUp, FolderOpen, BarChart3, ShieldCheck, Thermometer } from 'lucide-react'
 
 const TABS = [
   { id: 'home', label: 'Inicio', icon: Home },
@@ -23,6 +24,7 @@ const TABS = [
   { id: 'onboarding', label: 'Onboarding', icon: BookOpen },
   { id: 'promociones', label: 'Promociones Internas', icon: TrendingUp },
   { id: 'desempeno', label: 'Evaluación de Desempeño', icon: ClipboardList },
+  { id: 'clima', label: 'Clima laboral', icon: Thermometer },
   { id: 'reportes', label: 'Reportes', icon: BarChart3 },
   { id: 'iso', label: 'ISO', icon: ShieldCheck },
   { id: 'recursos', label: 'Recursos', icon: FolderOpen },
@@ -102,6 +104,7 @@ function AppInterna() {
         {activeTab === 'busquedas' && <BusquedasBoard />}
         {activeTab === 'ingresos' && <IngresosView />}
         {activeTab === 'desempeno' && <DesempenoView />}
+        {activeTab === 'clima' && <ClimaView user={session.user} />}
         {activeTab === 'promociones' && <PromocionesView />}
         {activeTab === 'onboarding' && <OnboardingView />}
         {activeTab === 'reportes' && <ReportesGeneralView />}
