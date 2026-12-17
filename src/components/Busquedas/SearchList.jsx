@@ -18,7 +18,7 @@ export default function SearchList({ type }) {
   const [panel, setPanel] = useState(null) // null | { search, candidate, etapa }
   const [borrador, setBorrador] = useState(SIN_FILTROS)
   const [filtros, setFiltros] = useState(SIN_FILTROS)
-  const [verFiltros, setVerFiltros] = useState(true)
+  const [verFiltros, setVerFiltros] = useState(() => typeof window === 'undefined' || window.innerWidth >= 1100)
 
   const fetchData = useCallback(async () => {
     const [{ data: s }, { data: c }] = await Promise.all([

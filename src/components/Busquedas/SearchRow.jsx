@@ -75,10 +75,10 @@ export default function SearchRow({ search, candidates, onRefresh, onEdit, onOpe
   return (
     <div className={`bg-white rounded-2xl border border-line overflow-hidden shadow-sm hover:shadow-md transition-shadow ${enPausa ? 'opacity-75' : ''}`}
       style={{ borderLeft: `6px solid ${cArea}` }}>
-      <div className="flex items-center gap-3 px-5 pt-4 pb-2">
-        <div className="flex-1 min-w-0">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-5 pt-4 pb-2">
+        <div className="flex-1 min-w-[14rem]">
           <div className="flex items-center gap-2 flex-wrap">
-            <h3 className="font-bold text-ink text-lg truncate" title={search.name}>{search.name}</h3>
+            <h3 className="font-bold text-ink text-lg leading-snug" title={search.name}>{search.name}</h3>
             {search.area && (
               <span className="text-[11px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-md" style={{ background: tenue(cArea, '1F'), color: cArea }}>{search.area}</span>
             )}
