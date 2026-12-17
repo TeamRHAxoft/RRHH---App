@@ -1,3 +1,4 @@
+import Titulo from '../common/Titulo'
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { supabase } from '../../lib/supabase'
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend, CartesianGrid } from 'recharts'
@@ -35,13 +36,17 @@ function Card({ title, children, action, className = '' }) {
   )
 }
 
+const HEX_TONO = { green: '#22A06B', brand: '#1FA3DF', pink: '#EC4899' }
+
 function Kpi({ icon: Icon, label, value, sub, tone = 'text-brand-600 bg-brand-50' }) {
+  const texto = tone.split(' ').find((c) => c.startsWith('text-'))
+  const hex = HEX_TONO[texto.split('-')[1]] || '#1FA3DF'
   return (
-    <div className="bg-white rounded-xl border border-line p-4 flex items-center gap-3">
-      <span className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 ${tone}`}><Icon className="w-5 h-5" /></span>
+    <div className="bg-white rounded-2xl border border-line p-4 flex items-center gap-3 shadow-sm" style={{ borderTop: `4px solid ${hex}` }}>
+      <span className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${tone}`}><Icon className="w-5 h-5" /></span>
       <div className="min-w-0">
-        <p className="text-xs text-gray-500">{label}</p>
-        <p className="text-2xl font-bold text-gray-800 leading-tight">{value}</p>
+        <p className="text-xs font-medium text-ink-2">{label}</p>
+        <p className={`text-2xl font-extrabold leading-tight ${texto}`}>{value}</p>
         {sub && <p className="text-xs text-gray-400 truncate">{sub}</p>}
       </div>
     </div>
@@ -300,11 +305,7 @@ export default function ClimaView({ user }) {
     <div className="p-6 flex flex-col xl:flex-row gap-4 items-start">
       <div className="flex-1 min-w-0 w-full space-y-4">
         <div className="flex items-end justify-between gap-3 flex-wrap">
-          <div>
-            <h2 className="text-xl font-bold text-brand-500">Clima laboral</h2>
-            <div className="h-0.5 w-16 bg-brand-500 mt-1" />
-            <p className="text-sm text-gray-500 mt-2">Resultados de las encuestas de clima importadas de SurveyMonkey.</p>
-          </div>
+          <Titulo seccion="clima" subtitulo="Resultados de las encuestas de clima importadas de SurveyMonkey.">Clima laboral</Titulo>
           <div className="flex items-center gap-2 flex-wrap">
             {enc && <ExportButtons disabled={!!chico} getExport={exportar} />}
             {!importando && !faltaBase && (

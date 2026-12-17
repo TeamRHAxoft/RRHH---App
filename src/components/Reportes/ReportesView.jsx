@@ -1,3 +1,4 @@
+import Titulo from '../common/Titulo'
 import { useState, useEffect } from 'react'
 import { supabase } from '../../lib/supabase'
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend, CartesianGrid } from 'recharts'
@@ -60,13 +61,13 @@ function buildReport(d, year) {
   const busquedasActivas = d.searches.filter((s) => !s.status || s.status === 'activa').length
 
   const kpis = [
-    { label: 'Ingresos', value: d.ingresos.length, detail: `${ingGeneral.length} generales · ${ingAcademia.length} Academia`, icon: UserPlus },
-    { label: 'Egresos', value: d.egresos.length, detail: d.egresosFalta ? 'Falta preparar la base' : `${voluntarios} voluntarios`, icon: UserMinus },
-    { label: 'Saldo (ingresos − egresos)', value: d.ingresos.length - d.egresos.length, icon: Scale },
-    { label: 'Egresos voluntarios', value: pct(voluntarios, d.egresos.length), detail: 'Renuncias y jubilaciones', icon: LogOut },
-    { label: 'Superaron período de prueba', value: pct(pasaron, conPrueba.length), detail: `${pasaron} de ${conPrueba.length} con dato`, icon: ShieldCheck },
-    { label: 'Promociones internas', value: d.promociones.length, icon: TrendingUp },
-    { label: 'Búsquedas activas', value: busquedasActivas, detail: `${d.candidates.length} candidatos en total`, icon: Search },
+    { label: 'Ingresos', value: d.ingresos.length, detail: `${ingGeneral.length} generales · ${ingAcademia.length} Academia`, icon: UserPlus, color: '#22A06B' },
+    { label: 'Egresos', value: d.egresos.length, detail: d.egresosFalta ? 'Falta preparar la base' : `${voluntarios} voluntarios`, icon: UserMinus, color: '#E5484D' },
+    { label: 'Saldo (ingresos − egresos)', value: d.ingresos.length - d.egresos.length, icon: Scale, color: '#1FA3DF' },
+    { label: 'Egresos voluntarios', value: pct(voluntarios, d.egresos.length), detail: 'Renuncias y jubilaciones', icon: LogOut, color: '#F97316' },
+    { label: 'Superaron período de prueba', value: pct(pasaron, conPrueba.length), detail: `${pasaron} de ${conPrueba.length} con dato`, icon: ShieldCheck, color: '#0EA5A4' },
+    { label: 'Promociones internas', value: d.promociones.length, icon: TrendingUp, color: '#8B5CF6' },
+    { label: 'Búsquedas activas', value: busquedasActivas, detail: `${d.candidates.length} candidatos en total`, icon: Search, color: '#6366F1' },
   ]
 
   const porMes = MESES.map((mes) => ({ mes, Ingresos: 0, Egresos: 0 }))
@@ -146,11 +147,7 @@ export default function ReportesView() {
   return (
     <div className="p-6 space-y-5 max-w-7xl mx-auto">
       <div className="flex items-end justify-between gap-3 flex-wrap">
-        <div>
-          <h2 className="text-xl font-bold text-brand-500">Reportes</h2>
-          <div className="h-0.5 w-16 bg-brand-500 mt-1" />
-          <p className="text-sm text-gray-500 mt-2">Resumen del año con ingresos, egresos, promociones, desempeño y búsquedas.</p>
-        </div>
+        <Titulo seccion="reportes" subtitulo="Resumen del año con ingresos, egresos, promociones, desempeño y búsquedas.">Reportes</Titulo>
         <div className="flex items-center gap-2 flex-wrap">
           <ExportButtons disabled={loading} getExport={() => reportExport(report)} />
           <select
@@ -174,13 +171,13 @@ export default function ReportesView() {
           )}
 
           <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-7 gap-3">
-            {report.kpis.map(({ label, value, detail, icon: Icon }) => (
-              <div key={label} className="bg-white rounded-xl border border-line border-t-4 border-t-brand-500 p-3">
-                <div className="flex items-center gap-2 text-gray-500">
-                  <Icon className="w-4 h-4 text-brand-500 shrink-0" />
-                  <span className="text-xs leading-tight">{label}</span>
+            {report.kpis.map(({ label, value, detail, icon: Icon, color }) => (
+              <div key={label} className="bg-white rounded-2xl border border-line p-3 shadow-sm" style={{ borderTop: `4px solid ${color}` }}>
+                <div className="flex items-center gap-2 text-ink-2">
+                  <span className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0" style={{ background: `${color}1F`, color }}><Icon className="w-4 h-4" /></span>
+                  <span className="text-xs font-medium leading-tight">{label}</span>
                 </div>
-                <p className="text-2xl font-bold text-gray-800 mt-1">{value}</p>
+                <p className="text-2xl font-extrabold mt-1.5" style={{ color }}>{value}</p>
                 {detail && <p className="text-[11px] text-gray-400 leading-tight">{detail}</p>}
               </div>
             ))}

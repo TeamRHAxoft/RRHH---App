@@ -75,3 +75,12 @@ body {
   border-left: 1.5px solid #CBD5E1;
 }
 .org-tree > ul { padding-top: 0; }
+
+/* Encabezados de tabla en celeste de la marca (en toda la app) */
+main table thead tr:not([class*="bg-brand-"]):not([class*="bg-blue-"]) {
+  background-color: #EBF7FD !important;
+}
+main table thead th:not([class*="bg-"]) {
+  color: #0F5B80 !important;
+  font-weight: 700;
+}

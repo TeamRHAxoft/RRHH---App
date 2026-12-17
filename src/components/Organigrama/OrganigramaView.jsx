@@ -6,6 +6,7 @@ import {
 import { AREAS } from '../../lib/constants'
 import { safeName } from '../../lib/files'
 import { colorArea } from '../../lib/colores'
+import Titulo from '../common/Titulo'
 
 const BUCKET = 'organigrama'
 const MAX_FOTO_MB = 5
@@ -337,11 +338,7 @@ export default function OrganigramaView() {
     <div className="p-6 flex flex-col xl:flex-row gap-4 items-start">
       <div className="flex-1 min-w-0 w-full space-y-4">
         <div className="flex items-end justify-between gap-3 flex-wrap">
-          <div>
-            <h2 className="text-xl font-bold text-brand-500">Organigrama</h2>
-            <div className="h-0.5 w-16 bg-brand-500 mt-1" />
-            <p className="text-sm text-gray-500 mt-2">Estructura completa de la empresa: quién reporta a quién, puesto, área y ubicación.</p>
-          </div>
+          <Titulo seccion="organigrama" subtitulo="Estructura completa de la empresa: quién reporta a quién, puesto, área y ubicación.">Organigrama</Titulo>
           {(
             <div className="flex items-center gap-2 flex-wrap">
               <button onClick={() => { setVerEjemplo((v) => !v); setCerrados(new Set()); setPanel(null) }}

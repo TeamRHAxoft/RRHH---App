@@ -4,6 +4,7 @@ import { Plus, Trash2, X, BarChart2, Download } from 'lucide-react'
 import { AREAS, SOLICITANTES, PUESTOS } from '../../lib/constants'
 import ExportButtons from '../common/ExportButtons'
 import { PROMOCION_COLUMNS, asColumns } from '../../lib/columns'
+import Titulo from '../common/Titulo'
 
 function BoolCell({ value, onChange }) {
   return (
@@ -327,10 +328,7 @@ export default function PromocionesView() {
   return (
     <div className="p-6 max-w-full">
       <div className="flex items-center justify-between mb-6">
-        <div>
-          <h2 className="text-xl font-bold text-brand-500">Promociones Internas</h2>
-          <p className="text-sm text-gray-500 mt-0.5">Seguimiento de colaboradores promovidos</p>
-        </div>
+        <Titulo seccion="promociones" subtitulo="Seguimiento de colaboradores promovidos">Promociones Internas</Titulo>
         <select
           value={year}
           onChange={(e) => setYear(Number(e.target.value))}

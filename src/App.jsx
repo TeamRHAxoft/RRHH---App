@@ -16,26 +16,8 @@ import EventosView from './components/Eventos/EventosView'
 import OrganigramaView from './components/Organigrama/OrganigramaView'
 import ReportesGeneralView from './components/Reportes/ReportesView'
 import PedirTurno from './components/Turnos/PedirTurno'
-import { Home, Search, CalendarDays, UserCheck, ClipboardList, BookOpen, TrendingUp, FolderOpen, BarChart3, ShieldCheck, Thermometer, HandHeart, Network } from 'lucide-react'
-
-// Inicio y Semana van primero; el resto del menú se ordena solo por abecedario
-const TABS = [
-  { id: 'home', label: 'Inicio', icon: Home },
-  { id: 'weekly', label: 'Semana', icon: CalendarDays },
-  ...[
-  { id: 'busquedas', label: 'Búsquedas', icon: Search },
-  { id: 'ingresos', label: 'Ingresos y Egresos', icon: UserCheck },
-  { id: 'onboarding', label: 'Onboarding', icon: BookOpen },
-  { id: 'promociones', label: 'Promociones Internas', icon: TrendingUp },
-  { id: 'desempeno', label: 'Evaluación de Desempeño', icon: ClipboardList },
-  { id: 'clima', label: 'Clima laboral', icon: Thermometer },
-  { id: 'reportes', label: 'Reportes', icon: BarChart3 },
-  { id: 'organigrama', label: 'Organigrama', icon: Network },
-  { id: 'eventos', label: 'Eventos y donaciones', icon: HandHeart },
-  { id: 'iso', label: 'ISO', icon: ShieldCheck },
-  { id: 'recursos', label: 'Recursos', icon: FolderOpen },
-  ].sort((x, y) => x.label.localeCompare(y.label, 'es', { sensitivity: 'base' })),
-]
+import { TABS } from './lib/secciones'
+import { tenue } from './lib/colores'
 
 const esPaginaTurnos = new URLSearchParams(window.location.search).has('turno')
 
@@ -88,20 +70,25 @@ function AppInterna() {
         <aside className="hidden lg:flex flex-col w-60 shrink-0 bg-white border-r border-line">
           <nav className="sticky top-0 flex flex-col gap-0.5 p-3">
             <p className="px-3 pt-2 pb-3 text-[11px] font-semibold uppercase tracking-[0.1em] text-ink-3">Menú</p>
-            {TABS.map(({ id, label, icon: Icon }) => (
-              <button
-                key={id}
-                onClick={() => setActiveTab(id)}
-                className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-left transition-colors border-l-4 ${
-                  activeTab === id
-                    ? 'bg-brand-50 text-brand-700 font-semibold border-brand-500'
-                    : 'text-ink-2 hover:bg-gray-50 hover:text-ink border-transparent'
-                }`}
-              >
-                <Icon className={`w-4 h-4 shrink-0 ${activeTab === id ? 'text-brand-500' : 'text-ink-3'}`} />
-                {label}
-              </button>
-            ))}
+            {TABS.map(({ id, label, icon: Icon, color }) => {
+              const activo = activeTab === id
+              return (
+                <button
+                  key={id}
+                  onClick={() => setActiveTab(id)}
+                  className={`flex items-center gap-3 px-2.5 py-2 rounded-xl text-sm text-left transition-colors ${
+                    activo ? 'font-bold text-ink' : 'text-ink-2 hover:bg-gray-50 hover:text-ink'
+                  }`}
+                  style={activo ? { background: tenue(color, '1A') } : undefined}
+                >
+                  <span className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 transition-colors"
+                    style={activo ? { background: color, color: '#fff' } : { background: tenue(color, '1A'), color }}>
+                    <Icon className="w-4 h-4" />
+                  </span>
+                  {label}
+                </button>
+              )
+            })}
           </nav>
         </aside>
 

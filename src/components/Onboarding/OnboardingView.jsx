@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '../../lib/supabase'
 import { Plus, Trash2, Pencil, X, Check, ChevronUp, ChevronDown } from 'lucide-react'
+import Titulo from '../common/Titulo'
 
 // ── Estructura completa ──────────────────────────────────────────────────────
 const ESTRUCTURA = {
@@ -281,10 +282,7 @@ export default function OnboardingView() {
 
   return (
     <div className="p-6 max-w-3xl mx-auto space-y-6">
-      <div>
-        <h2 className="text-xl font-bold text-brand-500">Onboarding</h2>
-        <p className="text-sm text-gray-500 mt-0.5">Roadmap de incorporación por área y puesto</p>
-      </div>
+      <Titulo seccion="onboarding" subtitulo="Roadmap de incorporación por área y puesto">Onboarding</Titulo>
 
       {/* Empresa tabs */}
       <div className="flex gap-1 bg-gray-100 p-1 rounded-lg w-fit">

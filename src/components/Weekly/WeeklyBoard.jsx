@@ -6,6 +6,7 @@ import { es } from 'date-fns/locale'
 import TaskColumn from './TaskColumn'
 import AddTaskModal from './AddTaskModal'
 import { Plus, ChevronLeft, ChevronRight } from 'lucide-react'
+import Titulo from '../common/Titulo'
 
 const STATUSES = ['Por hacer', 'En progreso', 'Hecho']
 
@@ -201,12 +202,9 @@ export default function WeeklyBoard({ user }) {
     <div className="p-4 h-full flex flex-col">
       <div className="flex items-center justify-between mb-4 flex-wrap gap-3">
         <div className="flex items-center gap-3">
-          <div>
-            <h2 className="text-lg font-semibold text-brand-500">
-              {isCurrentWeek ? 'Semana Actual' : weekOffset < 0 ? 'Semana Anterior' : 'Semana Siguiente'}
-            </h2>
-            <p className="text-sm text-gray-500 capitalize">{weekLabel}</p>
-          </div>
+          <Titulo seccion="weekly" subtitulo={weekLabel}>
+            {isCurrentWeek ? 'Semana actual' : weekOffset < 0 ? 'Semana anterior' : 'Semana siguiente'}
+          </Titulo>
         </div>
         <div className="flex items-center gap-2">
           <button

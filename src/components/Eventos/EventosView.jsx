@@ -3,17 +3,24 @@ import { supabase } from '../../lib/supabase'
 import { Plus, Trash2, Search, CalendarHeart, Users, HandHeart } from 'lucide-react'
 import ExportButtons from '../common/ExportButtons'
 import CampoTexto from '../common/CampoTexto'
+import Titulo from '../common/Titulo'
+import TarjetasResumen from '../common/TarjetasResumen'
+import Chip from '../common/Chip'
+import { tenue } from '../../lib/colores'
+import { Clock, Loader, CheckCircle2 } from 'lucide-react'
+
+const HEX_ESTADO = { Pendiente: '#F59E0B', 'En curso': '#1FA3DF', Hecho: '#22A06B' }
 
 const TIPOS = [
-  { id: 'evento', label: 'Eventos', singular: 'evento', icon: CalendarHeart, ejemplo: 'Ej: Fiesta de fin de año' },
-  { id: 'participacion', label: 'Participaciones', singular: 'participación', icon: Users, ejemplo: 'Ej: Feria de empleo UADE' },
-  { id: 'donacion', label: 'Donaciones y fundaciones', singular: 'donación', icon: HandHeart, ejemplo: 'Ej: Colecta de útiles - Fundación ...' },
+  { id: 'evento', label: 'Eventos', singular: 'evento', icon: CalendarHeart, color: '#EC4899', ejemplo: 'Ej: Fiesta de fin de año' },
+  { id: 'participacion', label: 'Participaciones', singular: 'participación', icon: Users, color: '#8B5CF6', ejemplo: 'Ej: Feria de empleo UADE' },
+  { id: 'donacion', label: 'Donaciones y fundaciones', singular: 'donación', icon: HandHeart, color: '#22A06B', ejemplo: 'Ej: Colecta de útiles - Fundación ...' },
 ]
 const ESTADOS = ['Pendiente', 'En curso', 'Hecho']
 const COLOR_ESTADO = {
-  Pendiente: 'bg-amber-50 text-amber-700 border-amber-200',
-  'En curso': 'bg-brand-50 text-brand-700 border-brand-200',
-  Hecho: 'bg-green-50 text-green-700 border-green-200',
+  Pendiente: 'bg-amber-100 text-amber-800 border-amber-300',
+  'En curso': 'bg-brand-100 text-brand-800 border-brand-300',
+  Hecho: 'bg-green-100 text-green-800 border-green-300',
 }
 const currentYear = new Date().getFullYear()
 const YEARS = Array.from({ length: 5 }, (_, i) => currentYear + 1 - i)
@@ -150,11 +157,7 @@ export default function EventosView() {
   return (
     <div className="p-6 space-y-4">
       <div className="flex items-end justify-between gap-3 flex-wrap">
-        <div>
-          <h2 className="text-xl font-bold text-brand-500">Eventos y donaciones</h2>
-          <div className="h-0.5 w-16 bg-brand-500 mt-1" />
-          <p className="text-sm text-gray-500 mt-2">Checklist del año de eventos, participaciones y donaciones o fundaciones.</p>
-        </div>
+        <Titulo seccion="eventos" subtitulo="Checklist del año de eventos, participaciones y donaciones o fundaciones.">Eventos y donaciones</Titulo>
         <div className="flex items-center gap-2 flex-wrap">
           <ExportButtons disabled={loading || faltaBase} getExport={exportar} />
           <select value={year} onChange={(e) => { setLoading(true); setYear(Number(e.target.value)) }} className="border border-line rounded-lg px-3 py-2 text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-brand-400 bg-white">
@@ -169,11 +172,10 @@ export default function EventosView() {
           const activo = t.id === tipoId
           return (
             <button key={t.id} onClick={() => { setTipoId(t.id); setFiltro('Todos'); setBusqueda('') }}
-              className={`flex items-center gap-2 px-4 py-2.5 text-sm font-medium border-b-2 -mb-px transition-colors ${
-                activo ? 'border-brand-500 text-brand-600' : 'border-transparent text-gray-500 hover:text-gray-700'
-              }`}>
+              className="flex items-center gap-2 px-4 py-2.5 text-sm font-bold border-b-4 -mb-px transition-colors rounded-t-lg"
+              style={{ borderBottomColor: activo ? t.color : 'transparent', color: activo ? t.color : '#64748B', background: activo ? tenue(t.color, '14') : undefined }}>
               <t.icon className="w-4 h-4" /> {t.label}
-              <span className={`text-xs rounded-full px-1.5 ${activo ? 'bg-brand-100 text-brand-700' : 'bg-gray-100 text-gray-500'}`}>{n}</span>
+              <span className="text-xs rounded-full px-1.5 font-bold" style={{ background: activo ? t.color : '#F1F5F9', color: activo ? '#fff' : '#64748B' }}>{n}</span>
             </button>
           )
         })}
@@ -185,24 +187,16 @@ export default function EventosView() {
         </div>
       ) : (
         <>
-          <div className="bg-white rounded-xl border border-line border-t-4 border-t-brand-500 p-4 flex items-center gap-4">
-            <tipo.icon className="w-8 h-8 text-brand-500 shrink-0" />
-            <div className="flex-1">
-              <div className="flex items-baseline justify-between gap-2">
-                <p className="text-sm text-gray-600"><strong className="text-2xl text-gray-800">{hechos}</strong> de {delTipo.length} hechos en {year}</p>
-                <span className="text-sm font-semibold text-brand-700">{pct}%</span>
-              </div>
-              <div className="h-2 bg-gray-100 rounded-full mt-2 overflow-hidden">
-                <div className={`h-full rounded-full transition-all ${pct === 100 ? 'bg-green-500' : 'bg-brand-500'}`} style={{ width: `${pct}%` }} />
-              </div>
-            </div>
-          </div>
+          <TarjetasResumen items={[
+            { label: `${tipo.label} en ${year}`, valor: delTipo.length, icono: tipo.icon, color: tipo.color },
+            { label: 'Pendientes', valor: cuenta('Pendiente'), icono: Clock, color: HEX_ESTADO.Pendiente },
+            { label: 'En curso', valor: cuenta('En curso'), icono: Loader, color: HEX_ESTADO['En curso'] },
+            { label: `Hechos (${pct}%)`, valor: hechos, icono: CheckCircle2, color: HEX_ESTADO.Hecho },
+          ]} />
 
           <div className="flex items-center gap-2 flex-wrap">
             {['Todos', ...ESTADOS].map((e) => (
-              <button key={e} onClick={() => setFiltro(e)} className={`px-3 py-1.5 rounded-full text-sm font-medium transition-colors ${
-                filtro === e ? 'bg-brand-600 text-white' : 'bg-white border border-line text-gray-600 hover:border-brand-300 hover:text-brand-600'
-              }`}>{e} ({e === 'Todos' ? delTipo.length : cuenta(e)})</button>
+              <Chip key={e} activo={filtro === e} color={HEX_ESTADO[e] || tipo.color} onClick={() => setFiltro(e)}>{e} ({e === 'Todos' ? delTipo.length : cuenta(e)})</Chip>
             ))}
             <div className="relative ml-auto">
               <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />

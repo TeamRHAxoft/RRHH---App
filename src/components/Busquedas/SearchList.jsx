@@ -6,7 +6,7 @@ import SearchFormModal from './SearchFormModal'
 import CandidatePanel from './CandidatePanel'
 import { AREAS, FUENTES_RECLUTAMIENTO, CONSULTORAS } from '../../lib/constants'
 import { ESTADOS_BUSQUEDA, esDescarte } from '../../lib/busquedas'
-import { tenue } from '../../lib/colores'
+import TarjetasResumen from '../common/TarjetasResumen'
 
 const SIN_FILTROS = { puesto: '', estado: '', area: '', lider: '', consultora: '', fuente: '', desde: '', hasta: '' }
 
@@ -155,26 +155,18 @@ export default function SearchList({ type }) {
           </div>
         </div>
 
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          {(() => {
-            const ids = new Set(visibles.map((b) => b.id))
-            const cs = candidates.filter((c) => ids.has(c.search_id))
-            return [
+        {(() => {
+          const ids = new Set(visibles.map((b) => b.id))
+          const cs = candidates.filter((c) => ids.has(c.search_id))
+          return (
+            <TarjetasResumen items={[
               { label: 'Búsquedas abiertas', valor: visibles.length, icono: Briefcase, color: '#1FA3DF' },
               { label: 'Candidatos en proceso', valor: cs.filter((c) => !esDescarte(c.stage) && c.stage !== 'Ingreso').length, icono: Users, color: '#8B5CF6' },
               { label: 'Prioridad alta', valor: visibles.filter((b) => b.prioridad === 'Alta').length, icono: Flame, color: '#E5484D' },
               { label: 'Listos para ingresar', valor: cs.filter((c) => c.stage === 'Ingreso').length, icono: UserCheck, color: '#22A06B' },
-            ]
-          })().map(({ label, valor, icono: Icono, color }) => (
-            <div key={label} className="bg-white rounded-2xl border border-line p-4 flex items-center gap-3 shadow-sm" style={{ borderTop: `4px solid ${color}` }}>
-              <span className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0" style={{ background: tenue(color, '1F'), color }}><Icono className="w-5 h-5" /></span>
-              <div className="min-w-0">
-                <p className="text-2xl font-extrabold leading-none" style={{ color }}>{valor}</p>
-                <p className="text-xs font-medium text-ink-2 mt-1 leading-tight">{label}</p>
-              </div>
-            </div>
-          ))}
-        </div>
+            ]} />
+          )
+        })()}
 
         {visibles.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-48 text-gray-400 bg-white rounded-xl border border-dashed border-line-strong">

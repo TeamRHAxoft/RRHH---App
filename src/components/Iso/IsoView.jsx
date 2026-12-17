@@ -4,6 +4,10 @@ import { Plus, Paperclip, Download, Trash2, X, Search, ShieldCheck, Folder } fro
 import { fileIcon, formatSize, safeName } from '../../lib/files'
 import ExportButtons from '../common/ExportButtons'
 import CampoTexto from '../common/CampoTexto'
+import Titulo from '../common/Titulo'
+import TarjetasResumen from '../common/TarjetasResumen'
+import Chip from '../common/Chip'
+import { CheckCircle2, Clock, TrendingUp } from 'lucide-react'
 
 const BUCKET = 'iso'
 const MAX_MB = 50
@@ -258,11 +262,7 @@ export default function IsoView({ user }) {
   return (
     <div className="p-6 space-y-4">
       <div className="flex items-end justify-between gap-3 flex-wrap">
-        <div>
-          <h2 className="text-xl font-bold text-brand-500">ISO</h2>
-          <div className="h-0.5 w-16 bg-brand-500 mt-1" />
-          <p className="text-sm text-gray-500 mt-2">Lista de documentos para ISO: dónde están y si ya están subidos.</p>
-        </div>
+        <Titulo seccion="iso" subtitulo="Lista de documentos para ISO: dónde están y si ya están subidos.">ISO</Titulo>
         <div className="flex items-center gap-2 flex-wrap">
           <ExportButtons disabled={loading || faltaBase} getExport={exportar} />
           <select value={year} onChange={(e) => { setLoading(true); setYear(Number(e.target.value)) }} className="border border-line rounded-lg px-3 py-2 text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-brand-400 bg-white">
@@ -277,24 +277,19 @@ export default function IsoView({ user }) {
         </div>
       ) : (
         <>
-          <div className="bg-white rounded-xl border border-line border-t-4 border-t-brand-500 p-4 flex items-center gap-4">
-            <ShieldCheck className="w-8 h-8 text-brand-500 shrink-0" />
-            <div className="flex-1">
-              <div className="flex items-baseline justify-between gap-2">
-                <p className="text-sm text-gray-600"><strong className="text-2xl text-gray-800">{subidos}</strong> de {items.length} documentos subidos en {year}</p>
-                <span className="text-sm font-semibold text-brand-700">{pct}%</span>
-              </div>
-              <div className="h-2 bg-gray-100 rounded-full mt-2 overflow-hidden">
-                <div className={`h-full rounded-full transition-all ${pct === 100 ? 'bg-green-500' : 'bg-brand-500'}`} style={{ width: `${pct}%` }} />
-              </div>
-            </div>
+          <TarjetasResumen items={[
+            { label: `Documentos en ${year}`, valor: items.length, icono: ShieldCheck, color: '#2563EB' },
+            { label: 'Subidos', valor: subidos, icono: CheckCircle2, color: '#22A06B' },
+            { label: 'Pendientes', valor: items.length - subidos, icono: Clock, color: '#F59E0B' },
+            { label: 'Avance', valor: `${pct}%`, icono: TrendingUp, color: pct === 100 ? '#22A06B' : '#8B5CF6' },
+          ]} />
+          <div className="h-2.5 bg-white border border-line rounded-full overflow-hidden">
+            <div className="h-full rounded-full transition-all" style={{ width: `${pct}%`, background: pct === 100 ? '#22A06B' : '#2563EB' }} />
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">
             {[['todos', `Todos (${items.length})`], ['pendientes', `Pendientes (${items.length - subidos})`], ['subidos', `Subidos (${subidos})`]].map(([id, label]) => (
-              <button key={id} onClick={() => setFiltro(id)} className={`px-3 py-1.5 rounded-full text-sm font-medium transition-colors ${
-                filtro === id ? 'bg-brand-600 text-white' : 'bg-white border border-line text-gray-600 hover:border-brand-300 hover:text-brand-600'
-              }`}>{label}</button>
+              <Chip key={id} activo={filtro === id} color={{ todos: '#2563EB', pendientes: '#F59E0B', subidos: '#22A06B' }[id]} onClick={() => setFiltro(id)}>{label}</Chip>
             ))}
             <div className="relative ml-auto">
               <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />

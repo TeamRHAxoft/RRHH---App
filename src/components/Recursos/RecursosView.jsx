@@ -4,6 +4,7 @@ import { format, parseISO } from 'date-fns'
 import { es } from 'date-fns/locale'
 import { Upload, Download, Trash2, X, Search, FolderOpen } from 'lucide-react'
 import { fileIcon, formatSize, safeName } from '../../lib/files'
+import Titulo from '../common/Titulo'
 
 const BUCKET = 'recursos'
 const MAX_MB = 50
@@ -168,11 +169,8 @@ export default function RecursosView({ user }) {
   return (
     <div className="p-4 lg:p-6 flex flex-col xl:flex-row gap-6 items-start">
       <div className="flex-1 min-w-0 w-full">
-        <div className="flex flex-wrap items-end justify-between gap-3 pb-3 border-b-2 border-brand-500">
-          <div>
-            <h2 className="text-2xl font-semibold text-brand-500">Recursos</h2>
-            <p className="text-sm text-ink-2 mt-1">Archivos del equipo de RRHH: plantillas, políticas, formularios y más.</p>
-          </div>
+        <div className="flex flex-wrap items-end justify-between gap-3 pb-3">
+          <Titulo seccion="recursos" subtitulo="Archivos del equipo de RRHH: plantillas, políticas, formularios y más.">Recursos</Titulo>
           {!showUpload && (
             <button onClick={() => setShowUpload(true)} className="flex items-center gap-1.5 text-sm bg-brand-600 hover:bg-brand-700 text-white px-4 py-2 rounded-lg font-medium transition-colors">
               <Upload className="w-4 h-4" />

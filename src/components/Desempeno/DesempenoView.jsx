@@ -4,6 +4,7 @@ import { Plus, Trash2, MessageSquare } from 'lucide-react'
 import ComentariosEquipo from './ComentariosEquipo'
 import ExportButtons from '../common/ExportButtons'
 import { DESEMPENO_COLUMNS, asColumns } from '../../lib/columns'
+import Titulo from '../common/Titulo'
 
 const AREAS = ['Desarrollo', 'Comercial', 'Administración', 'Backoffice', 'Servicios', 'Tfactura']
 
@@ -446,10 +447,7 @@ export default function DesempenoView() {
   return (
     <div className="p-6 space-y-6">
       <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-xl font-bold text-brand-500">Evaluación de Desempeño Anual</h2>
-          <p className="text-sm text-gray-500 mt-0.5">Octubre / noviembre — seguimiento por área y equipo</p>
-        </div>
+        <Titulo seccion="desempeno" subtitulo="Octubre / noviembre — seguimiento por área y equipo">Evaluación de Desempeño Anual</Titulo>
         <div className="flex items-center gap-2 flex-wrap">
         <ExportButtons
           getExport={async () => {
