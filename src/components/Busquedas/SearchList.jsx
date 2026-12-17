@@ -1,11 +1,12 @@
 import { useState, useEffect, useCallback } from 'react'
 import { supabase } from '../../lib/supabase'
-import { Plus, FolderOpen, Briefcase, Filter, ChevronLeft, ChevronRight } from 'lucide-react'
+import { Plus, FolderOpen, Briefcase, Filter, ChevronLeft, ChevronRight, Users, Flame, UserCheck } from 'lucide-react'
 import SearchRow from './SearchRow'
 import SearchFormModal from './SearchFormModal'
 import CandidatePanel from './CandidatePanel'
 import { AREAS, FUENTES_RECLUTAMIENTO, CONSULTORAS } from '../../lib/constants'
-import { ESTADOS_BUSQUEDA } from '../../lib/busquedas'
+import { ESTADOS_BUSQUEDA, esDescarte } from '../../lib/busquedas'
+import { tenue } from '../../lib/colores'
 
 const SIN_FILTROS = { puesto: '', estado: '', area: '', lider: '', consultora: '', fuente: '', desde: '', hasta: '' }
 
@@ -141,9 +142,10 @@ export default function SearchList({ type }) {
 
       <div className="flex-1 min-w-0 space-y-3">
         <div className="flex items-center justify-between gap-3 flex-wrap">
-          <span className="flex items-center gap-2 border-2 border-brand-500 text-brand-700 font-medium text-sm rounded-full px-4 py-1.5">
-            <Briefcase className="w-4 h-4" />Vacantes en gestión ({visibles.reduce((s, b) => s + (b.vacantes || 1), 0)})
-          </span>
+          <h2 className="text-xl font-bold text-ink flex items-center gap-2">
+            <span className="w-9 h-9 rounded-xl bg-brand-500 text-white flex items-center justify-center"><Briefcase className="w-5 h-5" /></span>
+            Vacantes en gestión <span className="text-brand-500">({visibles.reduce((s, b) => s + (b.vacantes || 1), 0)})</span>
+          </h2>
           <div className="flex items-center gap-3">
             {hayFiltros && <span className="text-xs text-gray-500">{visibles.length} de {searches.length} búsquedas</span>}
             <button onClick={() => setFormSearch({ search: null })}
@@ -151,6 +153,27 @@ export default function SearchList({ type }) {
               <Plus className="w-4 h-4" />Nueva búsqueda
             </button>
           </div>
+        </div>
+
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          {(() => {
+            const ids = new Set(visibles.map((b) => b.id))
+            const cs = candidates.filter((c) => ids.has(c.search_id))
+            return [
+              { label: 'Búsquedas abiertas', valor: visibles.length, icono: Briefcase, color: '#1FA3DF' },
+              { label: 'Candidatos en proceso', valor: cs.filter((c) => !esDescarte(c.stage) && c.stage !== 'Ingreso').length, icono: Users, color: '#8B5CF6' },
+              { label: 'Prioridad alta', valor: visibles.filter((b) => b.prioridad === 'Alta').length, icono: Flame, color: '#E5484D' },
+              { label: 'Listos para ingresar', valor: cs.filter((c) => c.stage === 'Ingreso').length, icono: UserCheck, color: '#22A06B' },
+            ]
+          })().map(({ label, valor, icono: Icono, color }) => (
+            <div key={label} className="bg-white rounded-2xl border border-line p-4 flex items-center gap-3 shadow-sm" style={{ borderTop: `4px solid ${color}` }}>
+              <span className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0" style={{ background: tenue(color, '1F'), color }}><Icono className="w-5 h-5" /></span>
+              <div className="min-w-0">
+                <p className="text-2xl font-extrabold leading-none" style={{ color }}>{valor}</p>
+                <p className="text-xs font-medium text-ink-2 mt-1 leading-tight">{label}</p>
+              </div>
+            </div>
+          ))}
         </div>
 
         {visibles.length === 0 ? (

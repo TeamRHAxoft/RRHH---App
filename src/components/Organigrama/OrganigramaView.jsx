@@ -5,20 +5,11 @@ import {
 } from 'lucide-react'
 import { AREAS } from '../../lib/constants'
 import { safeName } from '../../lib/files'
+import { colorArea } from '../../lib/colores'
 
 const BUCKET = 'organigrama'
 const MAX_FOTO_MB = 5
-const PALETA = ['#1FA3DF', '#22A06B', '#F59E0B', '#8B5CF6', '#E5484D', '#0EA5A4', '#EC4899', '#6366F1', '#84CC16', '#F97316']
 const MUCHOS = 4 // si un líder tiene más de esta cantidad de personas sin equipo a cargo, se muestran en columna
-
-function colorArea(area) {
-  if (!area) return '#94A3B8'
-  const i = AREAS.indexOf(area)
-  if (i >= 0) return PALETA[i % PALETA.length]
-  let h = 0
-  for (const ch of area) h = (h * 31 + ch.charCodeAt(0)) >>> 0
-  return PALETA[h % PALETA.length]
-}
 
 const iniciales = (n = '') => n.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join('').toUpperCase()
 

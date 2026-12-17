@@ -12,11 +12,12 @@ alter table public.searches add column if not exists modalidad text;
 alter table public.searches add column if not exists ubicacion text;
 alter table public.searches add column if not exists vacantes int not null default 1;
 alter table public.searches add column if not exists prioridad text;
-alter table public.searches add column if not exists fecha_apertura date default current_date;
+alter table public.searches add column if not exists fecha_apertura date;
 alter table public.searches add column if not exists motivo_cierre text;
 alter table public.searches add column if not exists fecha_cierre date;
 
 update public.searches set fecha_apertura = created_at::date where fecha_apertura is null;
+alter table public.searches alter column fecha_apertura set default current_date;
 
 -- Datos del candidato
 alter table public.candidates add column if not exists fuente text;
@@ -27,9 +28,10 @@ alter table public.candidates add column if not exists linkedin text;
 alter table public.candidates add column if not exists cv_path text;
 alter table public.candidates add column if not exists cv_nombre text;
 alter table public.candidates add column if not exists motivo_descarte text;
-alter table public.candidates add column if not exists etapa_desde timestamptz default now();
+alter table public.candidates add column if not exists etapa_desde timestamptz;
 
 update public.candidates set etapa_desde = coalesce(updated_at, created_at) where etapa_desde is null;
+alter table public.candidates alter column etapa_desde set default now();
 
 -- Historial de etapas
 create table if not exists public.candidate_etapas (

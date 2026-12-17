@@ -25,3 +25,19 @@ export function diasDesde(fecha) {
 }
 
 export const iniciales = (n = '') => n.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join('').toUpperCase()
+
+// Un color por etapa: va del gris (recién llega) al verde (ingresa)
+const RAMPA = ['#64748B', '#1FA3DF', '#0EA5A4', '#6366F1', '#8B5CF6', '#EC4899', '#F97316', '#F59E0B', '#22A06B']
+export const COLOR_DESCARTE = '#E5484D'
+export function colorEtapa(tipo, stage) {
+  if (esDescarte(stage)) return COLOR_DESCARTE
+  const e = embudoDe(tipo)
+  const i = e.indexOf(stage)
+  if (i < 0) return '#94A3B8'
+  if (i === e.length - 1) return RAMPA[RAMPA.length - 1]
+  return RAMPA[Math.round((i / Math.max(1, e.length - 1)) * (RAMPA.length - 1))]
+}
+
+// Color según cuánto hace que está abierta la búsqueda
+export const colorDias = (d) => (d === null ? '#94A3B8' : d < 15 ? '#22A06B' : d < 30 ? '#F59E0B' : '#E5484D')
+export const COLOR_PRIORIDAD = { Alta: '#E5484D', Media: '#F59E0B', Baja: '#64748B' }
