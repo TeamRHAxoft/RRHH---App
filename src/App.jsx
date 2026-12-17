@@ -18,6 +18,7 @@ import ReportesGeneralView from './components/Reportes/ReportesView'
 import PedirTurno from './components/Turnos/PedirTurno'
 import { TABS } from './lib/secciones'
 import { tenue } from './lib/colores'
+import { PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 
 const esPaginaTurnos = new URLSearchParams(window.location.search).has('turno')
 
@@ -31,6 +32,8 @@ function AppInterna() {
   const [loading, setLoading] = useState(true)
   const [activeTab, setActiveTab] = useState('home')
   const [recuperando, setRecuperando] = useState(vieneDeRecuperacion)
+  const [menuChico, setMenuChico] = useState(() => localStorage.getItem('menuChico') === '1')
+  const alternarMenu = () => setMenuChico((v) => { localStorage.setItem('menuChico', v ? '0' : '1'); return !v })
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
@@ -67,16 +70,25 @@ function AppInterna() {
       )}
 
       <div className="flex-1 flex min-h-0">
-        <aside className="hidden lg:flex flex-col w-60 shrink-0 bg-white border-r border-line">
+        <aside className={`hidden lg:flex flex-col shrink-0 bg-white border-r border-line transition-all duration-200 ${menuChico ? 'w-[4.5rem]' : 'w-60'}`}>
           <nav className="sticky top-0 flex flex-col gap-0.5 p-3">
-            <p className="px-3 pt-2 pb-3 text-[11px] font-semibold uppercase tracking-[0.1em] text-ink-3">Menú</p>
+            <div className={`flex items-center pt-1 pb-2 ${menuChico ? 'justify-center' : 'justify-between pl-3'}`}>
+              {!menuChico && <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-ink-3">Menú</p>}
+              <button onClick={alternarMenu} title={menuChico ? 'Mostrar el menú completo' : 'Achicar el menú'}
+                aria-label={menuChico ? 'Mostrar el menú completo' : 'Achicar el menú'}
+                className="w-8 h-8 rounded-lg flex items-center justify-center text-ink-3 hover:bg-gray-100 hover:text-ink">
+                {menuChico ? <PanelLeftOpen className="w-4 h-4" /> : <PanelLeftClose className="w-4 h-4" />}
+              </button>
+            </div>
             {TABS.map(({ id, label, icon: Icon, color }) => {
               const activo = activeTab === id
               return (
                 <button
                   key={id}
                   onClick={() => setActiveTab(id)}
-                  className={`flex items-center gap-3 px-2.5 py-2 rounded-xl text-sm text-left transition-colors ${
+                  title={menuChico ? label : undefined}
+                  aria-label={label}
+                  className={`flex items-center gap-3 px-2.5 py-2 rounded-xl text-sm text-left transition-colors ${menuChico ? 'justify-center' : ''} ${
                     activo ? 'font-bold text-ink' : 'text-ink-2 hover:bg-gray-50 hover:text-ink'
                   }`}
                   style={activo ? { background: tenue(color, '1A') } : undefined}
@@ -85,7 +97,7 @@ function AppInterna() {
                     style={activo ? { background: color, color: '#fff' } : { background: tenue(color, '1A'), color }}>
                     <Icon className="w-4 h-4" />
                   </span>
-                  {label}
+                  {!menuChico && label}
                 </button>
               )
             })}
