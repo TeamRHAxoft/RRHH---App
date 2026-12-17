@@ -1,0 +1,129 @@
+import { useState, useEffect, useRef } from 'react'
+import { supabase } from '../../lib/supabase'
+import { X } from 'lucide-react'
+import { AREAS, SOLICITANTES, CONSULTORAS } from '../../lib/constants'
+import { MODALIDADES, PRIORIDADES } from '../../lib/busquedas'
+
+const hoy = () => new Date().toISOString().slice(0, 10)
+
+export default function SearchFormModal({ type, search, onClose, onSaved }) {
+  const [form, setForm] = useState({
+    name: search?.name || '',
+    area: search?.area || '',
+    solicitante: search?.solicitante || '',
+    consultora: search?.consultora || '',
+    modalidad: search?.modalidad || '',
+    ubicacion: search?.ubicacion || '',
+    vacantes: search?.vacantes || 1,
+    prioridad: search?.prioridad || 'Media',
+    fecha_apertura: search?.fecha_apertura || hoy(),
+    notes: search?.notes || '',
+  })
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+  const ref = useRef(null)
+  useEffect(() => { ref.current?.focus() }, [])
+
+  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }))
+  const input = 'w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-400 bg-white'
+
+  const handleSubmit = async (e) => {
+    e.preventDefault()
+    setLoading(true)
+    const datos = {
+      name: form.name.trim(),
+      area: form.area || null,
+      solicitante: form.solicitante.trim() || null,
+      consultora: type === 'externa' ? (form.consultora.trim() || null) : null,
+      modalidad: form.modalidad || null,
+      ubicacion: form.ubicacion.trim() || null,
+      vacantes: Math.max(1, Number(form.vacantes) || 1),
+      prioridad: form.prioridad || null,
+      fecha_apertura: form.fecha_apertura || null,
+      notes: form.notes,
+    }
+    const { error: err } = search
+      ? await supabase.from('searches').update(datos).eq('id', search.id)
+      : await supabase.from('searches').insert([{ ...datos, type, status: 'activa' }])
+    setLoading(false)
+    if (err) { setError(err.message); return }
+    onSaved()
+    onClose()
+  }
+
+  return (
+    <div className="fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center z-50 p-4">
+      <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
+        <div className="flex items-center justify-between p-5 border-b">
+          <h3 className="font-semibold text-gray-800">
+            {search ? 'Editar búsqueda' : `Nueva búsqueda ${type === 'externa' ? 'externa' : 'interna'}`}
+          </h3>
+          <button onClick={onClose} className="text-gray-400 hover:text-gray-600"><X className="w-5 h-5" /></button>
+        </div>
+        <form onSubmit={handleSubmit} className="p-5 space-y-3">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Puesto / búsqueda *</label>
+            <input ref={ref} required maxLength={200} value={form.name} onChange={set('name')} className={input} placeholder="Ej: Desarrollador/a .NET Sr" />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Área</label>
+              <select value={form.area} onChange={set('area')} className={input}>
+                <option value="">—</option>
+                {AREAS.map((a) => <option key={a} value={a}>{a}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Líder que la pidió</label>
+              <input list="lideres-busqueda" maxLength={120} value={form.solicitante} onChange={set('solicitante')} className={input} />
+              <datalist id="lideres-busqueda">{SOLICITANTES.map((s) => <option key={s} value={s} />)}</datalist>
+            </div>
+            {type === 'externa' && (
+              <div className="col-span-2">
+                <label className="block text-sm font-medium text-gray-700 mb-1">Consultora que toma la búsqueda</label>
+                <input list="consultoras-busqueda" maxLength={120} value={form.consultora} onChange={set('consultora')} className={input} placeholder="Vacío si la hace RRHH" />
+                <datalist id="consultoras-busqueda">{CONSULTORAS.filter((c) => c.startsWith('Consultora')).map((c) => <option key={c} value={c} />)}</datalist>
+              </div>
+            )}
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Modalidad</label>
+              <select value={form.modalidad} onChange={set('modalidad')} className={input}>
+                <option value="">—</option>
+                {MODALIDADES.map((m) => <option key={m} value={m}>{m}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Ubicación</label>
+              <input maxLength={120} value={form.ubicacion} onChange={set('ubicacion')} className={input} placeholder="Ej: Oficina CABA" />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Vacantes</label>
+              <input type="number" min={1} max={99} value={form.vacantes} onChange={set('vacantes')} className={input} />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Prioridad</label>
+              <select value={form.prioridad} onChange={set('prioridad')} className={input}>
+                {PRIORIDADES.map((p) => <option key={p} value={p}>{p}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Fecha de apertura</label>
+              <input type="date" value={form.fecha_apertura} onChange={set('fecha_apertura')} className={input} />
+            </div>
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Notas</label>
+            <textarea rows={2} value={form.notes} onChange={set('notes')} className={`${input} resize-none`} placeholder="Perfil, requisitos, etc." />
+          </div>
+          {error && <p className="text-red-500 text-xs">{error}</p>}
+          <div className="flex gap-3 pt-2">
+            <button type="button" onClick={onClose} className="flex-1 border border-gray-300 text-gray-700 rounded-lg py-2 text-sm hover:bg-gray-50">Cancelar</button>
+            <button type="submit" disabled={loading} className="flex-1 bg-brand-600 hover:bg-brand-700 text-white rounded-lg py-2 text-sm font-medium disabled:opacity-50">
+              {loading ? 'Guardando...' : search ? 'Guardar' : 'Crear búsqueda'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  )
+}

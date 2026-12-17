@@ -1,0 +1,260 @@
+import { useState, useEffect, useRef } from 'react'
+import { supabase } from '../../lib/supabase'
+import { X, Upload, Download, Trash2, FileText, ExternalLink, History } from 'lucide-react'
+import { CONSULTORAS, FUENTES_RECLUTAMIENTO, RESULTADO_OPTIONS } from '../../lib/constants'
+import { etapasDe, esDescarte } from '../../lib/busquedas'
+import { safeName } from '../../lib/files'
+
+const BUCKET = 'cvs'
+const MAX_MB = 10
+
+const fechaHora = (f) => new Date(f).toLocaleDateString('es-AR', { day: 'numeric', month: 'short', year: 'numeric' })
+
+export default function CandidatePanel({ search, candidate, etapaInicial, psicologas = [], onClose, onSaved }) {
+  const isInternal = search.type === 'interna'
+  const STAGES = etapasDe(search.type)
+  const [form, setForm] = useState({
+    name: candidate?.name || '',
+    stage: candidate?.stage || etapaInicial || STAGES[0],
+    stage_date: candidate?.stage_date || '',
+    fuente: candidate?.fuente || '',
+    psicologa: candidate?.psicologa || '',
+    consultora: candidate?.consultora || '',
+    email: candidate?.email || '',
+    telefono: candidate?.telefono || '',
+    linkedin: candidate?.linkedin || '',
+    motivo_descarte: candidate?.motivo_descarte || '',
+    resultado: candidate?.resultado || '',
+    notes: candidate?.notes || '',
+  })
+  const [cv, setCv] = useState(null)
+  const [historial, setHistorial] = useState([])
+  const [guardando, setGuardando] = useState(false)
+  const [error, setError] = useState('')
+  const ref = useRef(null)
+  const cvRef = useRef(null)
+
+  useEffect(() => { ref.current?.focus() }, [])
+  useEffect(() => {
+    if (!candidate) return
+    supabase.from('candidate_etapas').select('*').eq('candidate_id', candidate.id).order('created_at')
+      .then(({ data }) => setHistorial(data || []))
+  }, [candidate])
+
+  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }))
+  const input = 'w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-400 bg-white'
+
+  const elegirCv = (e) => {
+    const f = e.target.files?.[0]
+    if (!f) return
+    if (f.size > MAX_MB * 1024 * 1024) { setError(`El CV supera los ${MAX_MB} MB.`); return }
+    setError(''); setCv(f)
+  }
+
+  const guardar = async (e) => {
+    e.preventDefault()
+    setGuardando(true); setError('')
+    const datos = {
+      name: form.name.trim(),
+      stage: form.stage,
+      stage_date: form.stage_date || null,
+      fuente: form.fuente || null,
+      psicologa: isInternal ? null : (form.psicologa.trim() || null),
+      consultora: isInternal ? null : (form.consultora || null),
+      email: form.email.trim() || null,
+      telefono: form.telefono.trim() || null,
+      linkedin: form.linkedin.trim() || null,
+      motivo_descarte: esDescarte(form.stage) ? (form.motivo_descarte.trim() || null) : null,
+      resultado: isInternal ? (form.resultado || null) : candidate?.resultado ?? null,
+      notes: form.notes,
+      updated_at: new Date(),
+    }
+    let id = candidate?.id
+    if (id) {
+      const { error: err } = await supabase.from('candidates').update(datos).eq('id', id)
+      if (err) { setGuardando(false); setError(err.message); return }
+    } else {
+      const { data, error: err } = await supabase.from('candidates').insert([{ ...datos, search_id: search.id }]).select('id').single()
+      if (err) { setGuardando(false); setError(err.message); return }
+      id = data.id
+    }
+    if (cv) {
+      const path = `${id}/${crypto.randomUUID()}-${safeName(cv.name)}`
+      const { error: upErr } = await supabase.storage.from(BUCKET).upload(path, cv, { contentType: cv.type || undefined })
+      if (upErr) { setGuardando(false); setError(`Se guardó el candidato, pero no el CV: ${upErr.message}`); return }
+      if (candidate?.cv_path) await supabase.storage.from(BUCKET).remove([candidate.cv_path])
+      await supabase.from('candidates').update({ cv_path: path, cv_nombre: cv.name }).eq('id', id)
+    }
+    setGuardando(false)
+    onSaved()
+    onClose()
+  }
+
+  const bajarCv = async () => {
+    const { data, error: err } = await supabase.storage.from(BUCKET).createSignedUrl(candidate.cv_path, 60, { download: candidate.cv_nombre || 'CV' })
+    if (err) { setError(`No se pudo descargar: ${err.message}`); return }
+    window.location.assign(data.signedUrl)
+  }
+
+  const quitarCv = async () => {
+    if (!confirm('¿Quitar el CV de este candidato?')) return
+    await supabase.storage.from(BUCKET).remove([candidate.cv_path])
+    await supabase.from('candidates').update({ cv_path: null, cv_nombre: null }).eq('id', candidate.id)
+    onSaved()
+    onClose()
+  }
+
+  const borrar = async () => {
+    if (!confirm(`¿Borrar a ${candidate.name} de esta búsqueda? No se puede deshacer.`)) return
+    if (candidate.cv_path) await supabase.storage.from(BUCKET).remove([candidate.cv_path])
+    await supabase.from('candidates').delete().eq('id', candidate.id)
+    onSaved()
+    onClose()
+  }
+
+  return (
+    <div className="fixed inset-0 bg-black/30 z-50 flex justify-end" onClick={onClose}>
+      <div className="bg-white w-full max-w-md h-full overflow-y-auto shadow-xl" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between px-5 py-4 border-b sticky top-0 bg-white z-10">
+          <div className="min-w-0">
+            <h3 className="font-semibold text-gray-800">{candidate ? 'Ficha del candidato' : 'Agregar candidato'}</h3>
+            <p className="text-xs text-gray-400 truncate">{search.name}</p>
+          </div>
+          <button onClick={onClose} className="text-gray-400 hover:text-gray-600"><X className="w-5 h-5" /></button>
+        </div>
+
+        <form onSubmit={guardar} className="p-5 space-y-3">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Nombre y apellido *</label>
+            <input ref={ref} required maxLength={150} value={form.name} onChange={set('name')} className={input} />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Etapa</label>
+              <select value={form.stage} onChange={set('stage')} className={input}>
+                {STAGES.map((s) => <option key={s} value={s}>{s}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Fecha de la etapa</label>
+              <input type="date" value={form.stage_date} onChange={set('stage_date')} className={input} />
+            </div>
+          </div>
+          {!isInternal && (
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Psicóloga del psicotécnico</label>
+              <input list="psicologas" maxLength={120} value={form.psicologa} onChange={set('psicologa')} className={input} placeholder="Quién toma el psicotécnico" />
+              <datalist id="psicologas">{psicologas.map((p) => <option key={p} value={p} />)}</datalist>
+            </div>
+          )}
+          {esDescarte(form.stage) && (
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Motivo</label>
+              <input maxLength={300} value={form.motivo_descarte} onChange={set('motivo_descarte')} className={input} placeholder="Ej: No cumple el perfil técnico" />
+            </div>
+          )}
+          {isInternal && (
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Resultado</label>
+              <select value={form.resultado} onChange={set('resultado')} className={input}>
+                {RESULTADO_OPTIONS.map((r) => <option key={r} value={r}>{r || '—'}</option>)}
+              </select>
+            </div>
+          )}
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Fuente</label>
+              <select value={form.fuente} onChange={set('fuente')} className={input}>
+                <option value="">—</option>
+                {FUENTES_RECLUTAMIENTO.map((f) => <option key={f} value={f}>{f}</option>)}
+              </select>
+            </div>
+            {!isInternal && (
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Consultora</label>
+                <select value={form.consultora} onChange={set('consultora')} className={input}>
+                  <option value="">—</option>
+                  {CONSULTORAS.map((c) => <option key={c} value={c}>{c}</option>)}
+                </select>
+              </div>
+            )}
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Mail</label>
+              <input type="email" maxLength={150} value={form.email} onChange={set('email')} className={input} />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Teléfono</label>
+              <input maxLength={50} value={form.telefono} onChange={set('telefono')} className={input} />
+            </div>
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">LinkedIn</label>
+            <div className="flex gap-2">
+              <input maxLength={300} value={form.linkedin} onChange={set('linkedin')} className={input} placeholder="https://www.linkedin.com/in/..." />
+              {/^https:\/\/([a-z]+\.)?linkedin\.com\//i.test(form.linkedin) && (
+                <a href={form.linkedin} target="_blank" rel="noopener noreferrer" title="Abrir LinkedIn" className="shrink-0 w-10 flex items-center justify-center border border-gray-300 rounded-lg text-brand-600 hover:bg-brand-50">
+                  <ExternalLink className="w-4 h-4" />
+                </a>
+              )}
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">CV</label>
+            <input ref={cvRef} type="file" accept=".pdf,.doc,.docx,image/*" className="hidden" onChange={elegirCv} />
+            {candidate?.cv_path && !cv ? (
+              <div className="flex items-center gap-2 border border-line rounded-lg px-3 py-2">
+                <FileText className="w-4 h-4 text-brand-600 shrink-0" />
+                <button type="button" onClick={bajarCv} className="text-sm text-gray-700 hover:text-brand-600 hover:underline truncate flex-1 text-left">{candidate.cv_nombre || 'CV'}</button>
+                <button type="button" onClick={bajarCv} title="Descargar" className="text-gray-400 hover:text-brand-600"><Download className="w-4 h-4" /></button>
+                <button type="button" onClick={() => cvRef.current?.click()} title="Reemplazar" className="text-gray-400 hover:text-brand-600"><Upload className="w-4 h-4" /></button>
+                <button type="button" onClick={quitarCv} title="Quitar" className="text-gray-300 hover:text-red-500"><Trash2 className="w-4 h-4" /></button>
+              </div>
+            ) : (
+              <button type="button" onClick={() => cvRef.current?.click()} className="w-full border-2 border-dashed border-gray-300 hover:border-brand-400 rounded-lg py-3 text-sm text-gray-500 hover:text-brand-600 flex items-center justify-center gap-2">
+                <Upload className="w-4 h-4" /> {cv ? cv.name : 'Subir CV (PDF o Word)'}
+              </button>
+            )}
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Notas</label>
+            <textarea rows={3} value={form.notes} onChange={set('notes')} className={`${input} resize-none`} />
+          </div>
+
+          {error && <p className="text-red-500 text-xs">{error}</p>}
+          <div className="flex gap-3 pt-1">
+            {candidate && (
+              <button type="button" onClick={borrar} title="Borrar candidato" className="border border-red-200 text-red-500 hover:bg-red-50 rounded-lg px-3">
+                <Trash2 className="w-4 h-4" />
+              </button>
+            )}
+            <button type="button" onClick={onClose} className="flex-1 border border-gray-300 text-gray-700 rounded-lg py-2 text-sm hover:bg-gray-50">Cancelar</button>
+            <button type="submit" disabled={guardando} className="flex-1 bg-brand-600 hover:bg-brand-700 text-white rounded-lg py-2 text-sm font-medium disabled:opacity-50">
+              {guardando ? 'Guardando...' : candidate ? 'Guardar' : 'Agregar'}
+            </button>
+          </div>
+        </form>
+
+        {candidate && historial.length > 0 && (
+          <div className="px-5 pb-6">
+            <p className="text-sm font-semibold text-gray-700 flex items-center gap-1.5 mb-2"><History className="w-4 h-4 text-gray-400" /> Historial de etapas</p>
+            <ol className="relative border-l border-line ml-2 space-y-3">
+              {historial.map((h, i) => {
+                const sig = historial[i + 1]
+                const dias = Math.max(0, Math.round(((sig ? new Date(sig.created_at) : new Date()) - new Date(h.created_at)) / 86400000))
+                return (
+                  <li key={h.id} className="ml-4">
+                    <span className={`absolute -left-1.5 w-3 h-3 rounded-full border-2 border-white ${esDescarte(h.stage) ? 'bg-red-400' : 'bg-brand-500'}`} />
+                    <p className="text-sm text-gray-800">{h.stage}</p>
+                    <p className="text-xs text-gray-400">{fechaHora(h.created_at)} · {dias} día{dias === 1 ? '' : 's'}{sig ? '' : ' (actual)'}</p>
+                  </li>
+                )
+              })}
+            </ol>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
