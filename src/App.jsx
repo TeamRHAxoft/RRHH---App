@@ -18,11 +18,11 @@ import ReportesGeneralView from './components/Reportes/ReportesView'
 import PedirTurno from './components/Turnos/PedirTurno'
 import { Home, Search, CalendarDays, UserCheck, ClipboardList, BookOpen, TrendingUp, FolderOpen, BarChart3, ShieldCheck, Thermometer, HandHeart, Network } from 'lucide-react'
 
-// Inicio va primero; el resto del menú se ordena solo por abecedario
+// Inicio y Semana van primero; el resto del menú se ordena solo por abecedario
 const TABS = [
   { id: 'home', label: 'Inicio', icon: Home },
-  ...[
   { id: 'weekly', label: 'Semana', icon: CalendarDays },
+  ...[
   { id: 'busquedas', label: 'Búsquedas', icon: Search },
   { id: 'ingresos', label: 'Ingresos y Egresos', icon: UserCheck },
   { id: 'onboarding', label: 'Onboarding', icon: BookOpen },
