@@ -18,8 +18,10 @@ import ReportesGeneralView from './components/Reportes/ReportesView'
 import PedirTurno from './components/Turnos/PedirTurno'
 import { Home, Search, CalendarDays, UserCheck, ClipboardList, BookOpen, TrendingUp, FolderOpen, BarChart3, ShieldCheck, Thermometer, HandHeart, Network } from 'lucide-react'
 
+// Inicio va primero; el resto del menú se ordena solo por abecedario
 const TABS = [
   { id: 'home', label: 'Inicio', icon: Home },
+  ...[
   { id: 'weekly', label: 'Semana', icon: CalendarDays },
   { id: 'busquedas', label: 'Búsquedas', icon: Search },
   { id: 'ingresos', label: 'Ingresos y Egresos', icon: UserCheck },
@@ -32,6 +34,7 @@ const TABS = [
   { id: 'eventos', label: 'Eventos y donaciones', icon: HandHeart },
   { id: 'iso', label: 'ISO', icon: ShieldCheck },
   { id: 'recursos', label: 'Recursos', icon: FolderOpen },
+  ].sort((x, y) => x.label.localeCompare(y.label, 'es', { sensitivity: 'base' })),
 ]
 
 const esPaginaTurnos = new URLSearchParams(window.location.search).has('turno')
