@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { supabase } from '../../lib/supabase'
-import { X, Upload, Download, Trash2, FileText, ExternalLink, History, Sparkles, Loader2, ClipboardCheck } from 'lucide-react'
+import { X, Upload, Download, Trash2, FileText, ExternalLink, History, Sparkles, Loader2, ClipboardCheck, User, ChevronDown, ChevronUp } from 'lucide-react'
 import { textoDelCv, datosDelCv } from '../../lib/leerCv'
 import { CONSULTORAS, FUENTES_RECLUTAMIENTO, RESULTADO_OPTIONS } from '../../lib/constants'
 import { etapasDe, esDescarte, colorEtapa } from '../../lib/busquedas'
@@ -36,6 +36,7 @@ export default function CandidatePanel({ search, candidate, etapaInicial, psicol
   const etapaRef = useRef(null)
   const [leyendo, setLeyendo] = useState(false)
   const [aviso, setAviso] = useState('')
+  const [verDatos, setVerDatos] = useState(false)
   const formRef = useRef(form)
   useEffect(() => { formRef.current = form }, [form])
   const [historial, setHistorial] = useState([])
@@ -64,7 +65,7 @@ export default function CandidatePanel({ search, candidate, etapaInicial, psicol
     const f = e.target.files?.[0]
     if (!f) return
     if (f.size > MAX_MB * 1024 * 1024) { setError(`El CV supera los ${MAX_MB} MB.`); return }
-    setError(''); setCv(f); setAviso('')
+    setError(''); setCv(f); setAviso(''); setVerDatos(true)
     autocompletar(f)
   }
 
@@ -195,7 +196,7 @@ export default function CandidatePanel({ search, candidate, etapaInicial, psicol
       <div className="bg-white w-full max-w-md h-full overflow-y-auto shadow-xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between px-5 py-4 border-b sticky top-0 bg-white z-10">
           <div className="min-w-0">
-            <h3 className="font-semibold text-gray-800">{candidate ? 'Ficha del candidato' : 'Agregar candidato'}</h3>
+            <h3 className="font-semibold text-gray-800 truncate">{candidate ? candidate.name : 'Agregar candidato'}</h3>
             <p className="text-xs text-gray-400 truncate">{search.name}</p>
           </div>
           <button onClick={onClose} className="text-gray-400 hover:text-gray-600"><X className="w-5 h-5" /></button>
@@ -208,10 +209,12 @@ export default function CandidatePanel({ search, candidate, etapaInicial, psicol
               <Sparkles className="w-4 h-4" />Subí el CV y completamos los datos
             </button>
           )}
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Nombre y apellido *</label>
-            <input ref={ref} required maxLength={150} value={form.name} onChange={set('name')} className={input} />
-          </div>
+          {!candidate && (
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Nombre y apellido *</label>
+              <input ref={ref} required maxLength={150} value={form.name} onChange={set('name')} className={input} />
+            </div>
+          )}
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Etapa</label>
@@ -268,74 +271,89 @@ export default function CandidatePanel({ search, candidate, etapaInicial, psicol
                       </button>
                     )}
                     <textarea rows={4} value={textoDe(stage)} onChange={(e) => setTextos((t) => ({ ...t, [stage]: e.target.value }))}
-                      className={`${input} resize-y`} placeholder={`O escribí acá lo de ${stage.toLowerCase()}`} />
+                      className={`${input} resize-y`} placeholder="O escribí acá lo de esta etapa" />
                   </>
                 )}
               </div>
             )
           })()}
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Fuente</label>
-              <select value={form.fuente} onChange={set('fuente')} className={input}>
-                <option value="">—</option>
-                {FUENTES_RECLUTAMIENTO.map((f) => <option key={f} value={f}>{f}</option>)}
-              </select>
-            </div>
-            {!isInternal && (
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Consultora</label>
-                <select value={form.consultora} onChange={set('consultora')} className={input}>
-                  <option value="">—</option>
-                  {CONSULTORAS.map((c) => <option key={c} value={c}>{c}</option>)}
-                </select>
-              </div>
-            )}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Mail</label>
-              <input type="email" maxLength={150} value={form.email} onChange={set('email')} className={input} />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Teléfono</label>
-              <input maxLength={50} value={form.telefono} onChange={set('telefono')} className={input} />
-            </div>
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">LinkedIn</label>
-            <div className="flex gap-2">
-              <input maxLength={300} value={form.linkedin} onChange={set('linkedin')} className={input} placeholder="https://www.linkedin.com/in/..." />
-              {/^https:\/\/([a-z]+\.)?linkedin\.com\//i.test(form.linkedin) && (
-                <a href={form.linkedin} target="_blank" rel="noopener noreferrer" title="Abrir LinkedIn" className="shrink-0 w-10 flex items-center justify-center border border-gray-300 rounded-lg text-brand-600 hover:bg-brand-50">
-                  <ExternalLink className="w-4 h-4" />
-                </a>
+          <button type="button" onClick={() => setVerDatos((v) => !v)}
+            className="w-full flex items-center justify-between gap-2 text-sm font-semibold text-gray-600 border border-line rounded-lg px-3 py-2 hover:bg-gray-50">
+            <span className="flex items-center gap-1.5"><User className="w-4 h-4 text-gray-400" />Datos del candidato</span>
+            {verDatos ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+          </button>
+          {verDatos && (
+            <div className="space-y-3">
+              {candidate && (
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Nombre y apellido *</label>
+                  <input required maxLength={150} value={form.name} onChange={set('name')} className={input} />
+                </div>
               )}
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">CV</label>
-            <input ref={cvRef} type="file" accept=".pdf,.doc,.docx,image/*" className="hidden" onChange={elegirCv} />
-            {candidate?.cv_path && !cv ? (
-              <div className="flex items-center gap-2 border border-line rounded-lg px-3 py-2">
-                <FileText className="w-4 h-4 text-brand-600 shrink-0" />
-                <button type="button" onClick={bajarCv} className="text-sm text-gray-700 hover:text-brand-600 hover:underline truncate flex-1 text-left">{candidate.cv_nombre || 'CV'}</button>
-                <button type="button" onClick={bajarCv} title="Descargar" className="text-gray-400 hover:text-brand-600"><Download className="w-4 h-4" /></button>
-                <button type="button" onClick={() => cvRef.current?.click()} title="Reemplazar" className="text-gray-400 hover:text-brand-600"><Upload className="w-4 h-4" /></button>
-                <button type="button" onClick={quitarCv} title="Quitar" className="text-gray-300 hover:text-red-500"><Trash2 className="w-4 h-4" /></button>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Fuente</label>
+                  <select value={form.fuente} onChange={set('fuente')} className={input}>
+                    <option value="">—</option>
+                    {FUENTES_RECLUTAMIENTO.map((f) => <option key={f} value={f}>{f}</option>)}
+                  </select>
+                </div>
+                {!isInternal && (
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Consultora</label>
+                    <select value={form.consultora} onChange={set('consultora')} className={input}>
+                      <option value="">—</option>
+                      {CONSULTORAS.map((c) => <option key={c} value={c}>{c}</option>)}
+                    </select>
+                  </div>
+                )}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Mail</label>
+                  <input type="email" maxLength={150} value={form.email} onChange={set('email')} className={input} />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Teléfono</label>
+                  <input maxLength={50} value={form.telefono} onChange={set('telefono')} className={input} />
+                </div>
               </div>
-            ) : (
-              <button type="button" onClick={() => cvRef.current?.click()} className="w-full border-2 border-dashed border-gray-300 hover:border-brand-400 rounded-lg py-3 text-sm text-gray-500 hover:text-brand-600 flex items-center justify-center gap-2">
-                <Upload className="w-4 h-4" /> {cv ? cv.name : 'Subir CV (PDF o Word)'}
-              </button>
-            )}
-            {leyendo && <p className="text-xs text-brand-600 mt-1.5 flex items-center gap-1.5"><Loader2 className="w-3.5 h-3.5 animate-spin" />Leyendo el CV…</p>}
-            {aviso && !leyendo && <p className="text-xs text-violet-700 bg-violet-50 rounded-lg px-3 py-2 mt-1.5 flex items-start gap-1.5"><Sparkles className="w-3.5 h-3.5 mt-0.5 shrink-0" />{aviso}</p>}
-          </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">LinkedIn</label>
+                <div className="flex gap-2">
+                  <input maxLength={300} value={form.linkedin} onChange={set('linkedin')} className={input} placeholder="https://www.linkedin.com/in/..." />
+                  {/^https:\/\/([a-z]+\.)?linkedin\.com\//i.test(form.linkedin) && (
+                    <a href={form.linkedin} target="_blank" rel="noopener noreferrer" title="Abrir LinkedIn" className="shrink-0 w-10 flex items-center justify-center border border-gray-300 rounded-lg text-brand-600 hover:bg-brand-50">
+                      <ExternalLink className="w-4 h-4" />
+                    </a>
+                  )}
+                </div>
+              </div>
 
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Notas</label>
-            <textarea rows={3} value={form.notes} onChange={set('notes')} className={`${input} resize-none`} />
-          </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">CV</label>
+                <input ref={cvRef} type="file" accept=".pdf,.doc,.docx,image/*" className="hidden" onChange={elegirCv} />
+                {candidate?.cv_path && !cv ? (
+                  <div className="flex items-center gap-2 border border-line rounded-lg px-3 py-2">
+                    <FileText className="w-4 h-4 text-brand-600 shrink-0" />
+                    <button type="button" onClick={bajarCv} className="text-sm text-gray-700 hover:text-brand-600 hover:underline truncate flex-1 text-left">{candidate.cv_nombre || 'CV'}</button>
+                    <button type="button" onClick={bajarCv} title="Descargar" className="text-gray-400 hover:text-brand-600"><Download className="w-4 h-4" /></button>
+                    <button type="button" onClick={() => cvRef.current?.click()} title="Reemplazar" className="text-gray-400 hover:text-brand-600"><Upload className="w-4 h-4" /></button>
+                    <button type="button" onClick={quitarCv} title="Quitar" className="text-gray-300 hover:text-red-500"><Trash2 className="w-4 h-4" /></button>
+                  </div>
+                ) : (
+                  <button type="button" onClick={() => cvRef.current?.click()} className="w-full border-2 border-dashed border-gray-300 hover:border-brand-400 rounded-lg py-3 text-sm text-gray-500 hover:text-brand-600 flex items-center justify-center gap-2">
+                    <Upload className="w-4 h-4" /> {cv ? cv.name : 'Subir CV (PDF o Word)'}
+                  </button>
+                )}
+                {leyendo && <p className="text-xs text-brand-600 mt-1.5 flex items-center gap-1.5"><Loader2 className="w-3.5 h-3.5 animate-spin" />Leyendo el CV…</p>}
+                {aviso && !leyendo && <p className="text-xs text-violet-700 bg-violet-50 rounded-lg px-3 py-2 mt-1.5 flex items-start gap-1.5"><Sparkles className="w-3.5 h-3.5 mt-0.5 shrink-0" />{aviso}</p>}
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Notas</label>
+                <textarea rows={3} value={form.notes} onChange={set('notes')} className={`${input} resize-none`} />
+              </div>
+            </div>
+          )}
 
           {error && <p className="text-red-500 text-xs">{error}</p>}
           <div className="flex gap-3 pt-1">
