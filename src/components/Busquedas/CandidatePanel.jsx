@@ -8,6 +8,8 @@ import { tenue } from '../../lib/colores'
 import { safeName } from '../../lib/files'
 
 const BUCKET = 'cvs'
+// Etapas donde solo se adjunta un archivo (sin texto), con el texto del botón
+const SOLO_ARCHIVO = { Test: 'Adjuntar el test (PDF o Word)' }
 const MAX_MB = 10
 
 const fechaHora = (f) => new Date(f).toLocaleDateString('es-AR', { day: 'numeric', month: 'short', year: 'numeric' })
@@ -267,11 +269,13 @@ export default function CandidatePanel({ search, candidate, etapaInicial, psicol
                     ) : (
                       <button type="button" onClick={() => etapaRef.current?.click()} className="w-full border-2 border-dashed bg-white rounded-lg py-2.5 text-sm flex items-center justify-center gap-2"
                         style={{ borderColor: tenue(color, '66'), color }}>
-                        <Upload className="w-4 h-4" /> {nuevo ? nuevo.name : 'Adjuntar archivo (PDF o Word)'}
+                        <Upload className="w-4 h-4" /> {nuevo ? nuevo.name : SOLO_ARCHIVO[stage] || 'Adjuntar archivo (PDF o Word)'}
                       </button>
                     )}
-                    <textarea rows={4} value={textoDe(stage)} onChange={(e) => setTextos((t) => ({ ...t, [stage]: e.target.value }))}
-                      className={`${input} resize-y`} placeholder="O escribí acá lo de esta etapa" />
+                    {!SOLO_ARCHIVO[stage] && (
+                      <textarea rows={4} value={textoDe(stage)} onChange={(e) => setTextos((t) => ({ ...t, [stage]: e.target.value }))}
+                        className={`${input} resize-y`} placeholder="O escribí acá lo de esta etapa" />
+                    )}
                   </>
                 )}
               </div>
