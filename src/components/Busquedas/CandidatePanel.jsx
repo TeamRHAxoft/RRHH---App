@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { supabase } from '../../lib/supabase'
-import { X, Upload, Download, Trash2, FileText, ExternalLink, History, Sparkles, Loader2 } from 'lucide-react'
+import { X, Upload, Download, Trash2, FileText, ExternalLink, History, Sparkles, Loader2, ClipboardCheck } from 'lucide-react'
 import { textoDelCv, datosDelCv } from '../../lib/leerCv'
 import { CONSULTORAS, FUENTES_RECLUTAMIENTO, RESULTADO_OPTIONS } from '../../lib/constants'
 import { etapasDe, esDescarte } from '../../lib/busquedas'
@@ -27,8 +27,11 @@ export default function CandidatePanel({ search, candidate, etapaInicial, psicol
     motivo_descarte: candidate?.motivo_descarte || '',
     resultado: candidate?.resultado || '',
     notes: candidate?.notes || '',
+    screening_texto: candidate?.screening_texto || '',
   })
   const [cv, setCv] = useState(null)
+  const [screeningArchivo, setScreeningArchivo] = useState(null)
+  const screeningRef = useRef(null)
   const [leyendo, setLeyendo] = useState(false)
   const [aviso, setAviso] = useState('')
   const formRef = useRef(form)
@@ -96,6 +99,7 @@ export default function CandidatePanel({ search, candidate, etapaInicial, psicol
       motivo_descarte: esDescarte(form.stage) ? (form.motivo_descarte.trim() || null) : null,
       resultado: isInternal ? (form.resultado || null) : candidate?.resultado ?? null,
       notes: form.notes,
+      screening_texto: isInternal ? null : (form.screening_texto.trim() || null),
       updated_at: new Date(),
     }
     let id = candidate?.id
@@ -113,6 +117,13 @@ export default function CandidatePanel({ search, candidate, etapaInicial, psicol
       if (upErr) { setGuardando(false); setError(`Se guardó el candidato, pero no el CV: ${upErr.message}`); return }
       if (candidate?.cv_path) await supabase.storage.from(BUCKET).remove([candidate.cv_path])
       await supabase.from('candidates').update({ cv_path: path, cv_nombre: cv.name }).eq('id', id)
+    }
+    if (screeningArchivo) {
+      const path = `${id}/screening-${crypto.randomUUID()}-${safeName(screeningArchivo.name)}`
+      const { error: upErr } = await supabase.storage.from(BUCKET).upload(path, screeningArchivo, { contentType: screeningArchivo.type || undefined })
+      if (upErr) { setGuardando(false); setError(`Se guardó el candidato, pero no el archivo del screening: ${upErr.message}`); return }
+      if (candidate?.screening_path) await supabase.storage.from(BUCKET).remove([candidate.screening_path])
+      await supabase.from('candidates').update({ screening_path: path, screening_nombre: screeningArchivo.name }).eq('id', id)
     }
     setGuardando(false)
     onSaved()
@@ -133,9 +144,33 @@ export default function CandidatePanel({ search, candidate, etapaInicial, psicol
     onClose()
   }
 
+  const bajarScreening = async () => {
+    const { data, error: err } = await supabase.storage.from(BUCKET).createSignedUrl(candidate.screening_path, 60, { download: candidate.screening_nombre || 'screening' })
+    if (err) { setError(`No se pudo descargar: ${err.message}`); return }
+    window.location.assign(data.signedUrl)
+  }
+
+  const quitarScreening = async () => {
+    if (!confirm('¿Quitar el archivo del screening?')) return
+    await supabase.storage.from(BUCKET).remove([candidate.screening_path])
+    await supabase.from('candidates').update({ screening_path: null, screening_nombre: null }).eq('id', candidate.id)
+    onSaved()
+    onClose()
+  }
+
+  const elegirScreening = (e) => {
+    const f = e.target.files?.[0]
+    if (!f) return
+    if (f.size > MAX_MB * 1024 * 1024) { setError(`El archivo supera los ${MAX_MB} MB.`); return }
+    setError(''); setScreeningArchivo(f)
+  }
+
+  const verScreening = !isInternal && (form.stage === 'Screening' || candidate?.screening_texto || candidate?.screening_path)
+
   const borrar = async () => {
     if (!confirm(`¿Borrar a ${candidate.name} de esta búsqueda? No se puede deshacer.`)) return
-    if (candidate.cv_path) await supabase.storage.from(BUCKET).remove([candidate.cv_path])
+    const archivos = [candidate.cv_path, candidate.screening_path].filter(Boolean)
+    if (archivos.length) await supabase.storage.from(BUCKET).remove(archivos)
     await supabase.from('candidates').delete().eq('id', candidate.id)
     onSaved()
     onClose()
@@ -253,6 +288,27 @@ export default function CandidatePanel({ search, candidate, etapaInicial, psicol
             {leyendo && <p className="text-xs text-brand-600 mt-1.5 flex items-center gap-1.5"><Loader2 className="w-3.5 h-3.5 animate-spin" />Leyendo el CV…</p>}
             {aviso && !leyendo && <p className="text-xs text-violet-700 bg-violet-50 rounded-lg px-3 py-2 mt-1.5 flex items-start gap-1.5"><Sparkles className="w-3.5 h-3.5 mt-0.5 shrink-0" />{aviso}</p>}
           </div>
+
+          {verScreening && (
+            <div className="rounded-xl border-2 border-sky-200 bg-sky-50/60 p-3 space-y-2">
+              <p className="text-sm font-bold text-sky-800 flex items-center gap-1.5"><ClipboardCheck className="w-4 h-4" />Screening</p>
+              <input ref={screeningRef} type="file" accept=".pdf,.doc,.docx" className="hidden" onChange={elegirScreening} />
+              {candidate?.screening_path && !screeningArchivo ? (
+                <div className="flex items-center gap-2 border border-line bg-white rounded-lg px-3 py-2">
+                  <FileText className="w-4 h-4 text-sky-600 shrink-0" />
+                  <button type="button" onClick={bajarScreening} className="text-sm text-gray-700 hover:text-sky-700 hover:underline truncate flex-1 text-left">{candidate.screening_nombre || 'Archivo'}</button>
+                  <button type="button" onClick={bajarScreening} title="Descargar" className="text-gray-400 hover:text-sky-700"><Download className="w-4 h-4" /></button>
+                  <button type="button" onClick={() => screeningRef.current?.click()} title="Reemplazar" className="text-gray-400 hover:text-sky-700"><Upload className="w-4 h-4" /></button>
+                  <button type="button" onClick={quitarScreening} title="Quitar" className="text-gray-300 hover:text-red-500"><Trash2 className="w-4 h-4" /></button>
+                </div>
+              ) : (
+                <button type="button" onClick={() => screeningRef.current?.click()} className="w-full border-2 border-dashed border-sky-300 bg-white hover:border-sky-500 rounded-lg py-2.5 text-sm text-sky-700 flex items-center justify-center gap-2">
+                  <Upload className="w-4 h-4" /> {screeningArchivo ? screeningArchivo.name : 'Adjuntar archivo (PDF o Word)'}
+                </button>
+              )}
+              <textarea rows={4} value={form.screening_texto} onChange={set('screening_texto')} className={`${input} resize-y`} placeholder="O escribí acá lo del screening" />
+            </div>
+          )}
 
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Notas</label>

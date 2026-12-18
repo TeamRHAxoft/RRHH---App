@@ -61,7 +61,7 @@ export default function SearchRow({ search, candidates, onRefresh, onEdit, onOpe
 
   const borrar = async () => {
     if (!confirm(`¿Eliminar la búsqueda "${search.name}"? Se eliminan también sus ${candidates.length} candidatos. No se puede deshacer.`)) return
-    const cvs = candidates.map((c) => c.cv_path).filter(Boolean)
+    const cvs = candidates.flatMap((c) => [c.cv_path, c.screening_path]).filter(Boolean)
     if (cvs.length) await supabase.storage.from('cvs').remove(cvs)
     await supabase.from('searches').delete().eq('id', search.id)
     onRefresh()
