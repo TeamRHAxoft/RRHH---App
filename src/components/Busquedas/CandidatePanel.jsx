@@ -31,6 +31,8 @@ export default function CandidatePanel({ search, candidate, etapaInicial, psicol
   const [cv, setCv] = useState(null)
   const [leyendo, setLeyendo] = useState(false)
   const [aviso, setAviso] = useState('')
+  const formRef = useRef(form)
+  useEffect(() => { formRef.current = form }, [form])
   const [historial, setHistorial] = useState([])
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState('')
@@ -61,12 +63,11 @@ export default function CandidatePanel({ search, candidate, etapaInicial, psicol
     setLeyendo(true)
     try {
       const datos = datosDelCv(await textoDelCv(f))
-      const completados = []
+      const vacios = Object.keys(datos).filter((k) => datos[k] && !formRef.current[k]?.trim())
+      const completados = vacios.map((k) => NOMBRES[k])
       setForm((actual) => {
         const nuevo = { ...actual }
-        for (const [k, v] of Object.entries(datos)) {
-          if (v && !actual[k]?.trim()) { nuevo[k] = v; completados.push(NOMBRES[k]) }
-        }
+        for (const k of vacios) if (!actual[k]?.trim()) nuevo[k] = datos[k]
         return nuevo
       })
       setAviso(completados.length
