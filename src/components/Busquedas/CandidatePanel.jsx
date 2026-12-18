@@ -3,7 +3,8 @@ import { supabase } from '../../lib/supabase'
 import { X, Upload, Download, Trash2, FileText, ExternalLink, History, Sparkles, Loader2, ClipboardCheck } from 'lucide-react'
 import { textoDelCv, datosDelCv } from '../../lib/leerCv'
 import { CONSULTORAS, FUENTES_RECLUTAMIENTO, RESULTADO_OPTIONS } from '../../lib/constants'
-import { etapasDe, esDescarte } from '../../lib/busquedas'
+import { etapasDe, esDescarte, colorEtapa } from '../../lib/busquedas'
+import { tenue } from '../../lib/colores'
 import { safeName } from '../../lib/files'
 
 const BUCKET = 'cvs'
@@ -27,11 +28,12 @@ export default function CandidatePanel({ search, candidate, etapaInicial, psicol
     motivo_descarte: candidate?.motivo_descarte || '',
     resultado: candidate?.resultado || '',
     notes: candidate?.notes || '',
-    screening_texto: candidate?.screening_texto || '',
   })
   const [cv, setCv] = useState(null)
-  const [screeningArchivo, setScreeningArchivo] = useState(null)
-  const screeningRef = useRef(null)
+  const [etapaDatos, setEtapaDatos] = useState([]) // lo guardado de cada etapa
+  const [textos, setTextos] = useState({}) // { etapa: texto } lo que se escribió ahora
+  const [archivos, setArchivos] = useState({}) // { etapa: File } lo que se eligió ahora
+  const etapaRef = useRef(null)
   const [leyendo, setLeyendo] = useState(false)
   const [aviso, setAviso] = useState('')
   const formRef = useRef(form)
@@ -47,7 +49,13 @@ export default function CandidatePanel({ search, candidate, etapaInicial, psicol
     if (!candidate) return
     supabase.from('candidate_etapas').select('*').eq('candidate_id', candidate.id).order('created_at')
       .then(({ data }) => setHistorial(data || []))
+    supabase.from('candidate_etapa_datos').select('*').eq('candidate_id', candidate.id)
+      .then(({ data }) => setEtapaDatos(data || []))
   }, [candidate])
+
+  const guardadoDe = (stage) => etapaDatos.find((d) => d.stage === stage)
+  const textoDe = (stage) => textos[stage] ?? guardadoDe(stage)?.texto ?? ''
+
 
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }))
   const input = 'w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-400 bg-white'
@@ -99,7 +107,6 @@ export default function CandidatePanel({ search, candidate, etapaInicial, psicol
       motivo_descarte: esDescarte(form.stage) ? (form.motivo_descarte.trim() || null) : null,
       resultado: isInternal ? (form.resultado || null) : candidate?.resultado ?? null,
       notes: form.notes,
-      screening_texto: isInternal ? null : (form.screening_texto.trim() || null),
       updated_at: new Date(),
     }
     let id = candidate?.id
@@ -118,12 +125,20 @@ export default function CandidatePanel({ search, candidate, etapaInicial, psicol
       if (candidate?.cv_path) await supabase.storage.from(BUCKET).remove([candidate.cv_path])
       await supabase.from('candidates').update({ cv_path: path, cv_nombre: cv.name }).eq('id', id)
     }
-    if (screeningArchivo) {
-      const path = `${id}/screening-${crypto.randomUUID()}-${safeName(screeningArchivo.name)}`
-      const { error: upErr } = await supabase.storage.from(BUCKET).upload(path, screeningArchivo, { contentType: screeningArchivo.type || undefined })
-      if (upErr) { setGuardando(false); setError(`Se guardó el candidato, pero no el archivo del screening: ${upErr.message}`); return }
-      if (candidate?.screening_path) await supabase.storage.from(BUCKET).remove([candidate.screening_path])
-      await supabase.from('candidates').update({ screening_path: path, screening_nombre: screeningArchivo.name }).eq('id', id)
+    // Lo cargado en cada etapa (texto y/o archivo)
+    for (const stage of new Set([...Object.keys(textos), ...Object.keys(archivos)])) {
+      const previo = guardadoDe(stage)
+      const fila = { candidate_id: id, stage, texto: textoDe(stage).trim() || null, updated_at: new Date() }
+      const archivo = archivos[stage]
+      if (archivo) {
+        const path = `${id}/etapa-${crypto.randomUUID()}-${safeName(archivo.name)}`
+        const { error: upErr } = await supabase.storage.from(BUCKET).upload(path, archivo, { contentType: archivo.type || undefined })
+        if (upErr) { setGuardando(false); setError(`Se guardó el candidato, pero no el archivo de ${stage}: ${upErr.message}`); return }
+        if (previo?.file_path) await supabase.storage.from(BUCKET).remove([previo.file_path])
+        Object.assign(fila, { file_path: path, file_nombre: archivo.name })
+      }
+      const { error: eErr } = await supabase.from('candidate_etapa_datos').upsert(fila, { onConflict: 'candidate_id,stage' })
+      if (eErr) { setGuardando(false); setError(`No se guardó lo de ${stage}: ${eErr.message}`); return }
     }
     setGuardando(false)
     onSaved()
@@ -144,33 +159,32 @@ export default function CandidatePanel({ search, candidate, etapaInicial, psicol
     onClose()
   }
 
-  const bajarScreening = async () => {
-    const { data, error: err } = await supabase.storage.from(BUCKET).createSignedUrl(candidate.screening_path, 60, { download: candidate.screening_nombre || 'screening' })
+  const bajarArchivo = async (d) => {
+    const { data, error: err } = await supabase.storage.from(BUCKET).createSignedUrl(d.file_path, 60, { download: d.file_nombre || 'archivo' })
     if (err) { setError(`No se pudo descargar: ${err.message}`); return }
     window.location.assign(data.signedUrl)
   }
 
-  const quitarScreening = async () => {
-    if (!confirm('¿Quitar el archivo del screening?')) return
-    await supabase.storage.from(BUCKET).remove([candidate.screening_path])
-    await supabase.from('candidates').update({ screening_path: null, screening_nombre: null }).eq('id', candidate.id)
-    onSaved()
-    onClose()
+  const quitarArchivo = async (d) => {
+    if (!confirm(`¿Quitar el archivo de ${d.stage}?`)) return
+    await supabase.storage.from(BUCKET).remove([d.file_path])
+    await supabase.from('candidate_etapa_datos').update({ file_path: null, file_nombre: null }).eq('id', d.id)
+    setEtapaDatos((lista) => lista.map((x) => (x.id === d.id ? { ...x, file_path: null, file_nombre: null } : x)))
   }
 
-  const elegirScreening = (e) => {
+  const elegirArchivo = (e) => {
     const f = e.target.files?.[0]
+    e.target.value = ''
     if (!f) return
     if (f.size > MAX_MB * 1024 * 1024) { setError(`El archivo supera los ${MAX_MB} MB.`); return }
-    setError(''); setScreeningArchivo(f)
+    setError(''); setArchivos((a) => ({ ...a, [form.stage]: f }))
   }
-
-  const verScreening = !isInternal && (form.stage === 'Screening' || candidate?.screening_texto || candidate?.screening_path)
 
   const borrar = async () => {
     if (!confirm(`¿Borrar a ${candidate.name} de esta búsqueda? No se puede deshacer.`)) return
-    const archivos = [candidate.cv_path, candidate.screening_path].filter(Boolean)
-    if (archivos.length) await supabase.storage.from(BUCKET).remove(archivos)
+    const { data: guardados } = await supabase.storage.from(BUCKET).list(candidate.id)
+    const paths = [candidate.cv_path, ...(guardados || []).map((f) => `${candidate.id}/${f.name}`)].filter(Boolean)
+    if (paths.length) await supabase.storage.from(BUCKET).remove([...new Set(paths)])
     await supabase.from('candidates').delete().eq('id', candidate.id)
     onSaved()
     onClose()
@@ -210,27 +224,56 @@ export default function CandidatePanel({ search, candidate, etapaInicial, psicol
               <input type="date" value={form.stage_date} onChange={set('stage_date')} className={input} />
             </div>
           </div>
-          {!isInternal && (
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Psicóloga del psicotécnico</label>
-              <input list="psicologas" maxLength={120} value={form.psicologa} onChange={set('psicologa')} className={input} placeholder="Quién toma el psicotécnico" />
-              <datalist id="psicologas">{psicologas.map((p) => <option key={p} value={p} />)}</datalist>
-            </div>
-          )}
-          {esDescarte(form.stage) && (
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Motivo</label>
-              <input maxLength={300} value={form.motivo_descarte} onChange={set('motivo_descarte')} className={input} placeholder="Ej: No cumple el perfil técnico" />
-            </div>
-          )}
-          {isInternal && (
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Resultado</label>
-              <select value={form.resultado} onChange={set('resultado')} className={input}>
-                {RESULTADO_OPTIONS.map((r) => <option key={r} value={r}>{r || '—'}</option>)}
-              </select>
-            </div>
-          )}
+          {/* Recuadro de la etapa actual: solo lo que corresponde a esa etapa */}
+          {(() => {
+            const stage = form.stage
+            const color = colorEtapa(search.type, stage)
+            const guardado = guardadoDe(stage)
+            const nuevo = archivos[stage]
+            return (
+              <div className="rounded-xl border-2 p-3 space-y-2" style={{ borderColor: tenue(color, '55'), background: tenue(color, '0D') }}>
+                <p className="text-sm font-bold flex items-center gap-1.5" style={{ color }}><ClipboardCheck className="w-4 h-4" />{stage}</p>
+                {esDescarte(stage) ? (
+                  <input maxLength={300} value={form.motivo_descarte} onChange={set('motivo_descarte')} className={input} placeholder="Motivo. Ej: No cumple el perfil técnico" />
+                ) : (
+                  <>
+                    {stage === 'Psicotécnico' && !isInternal && (
+                      <div>
+                        <label className="block text-xs font-semibold text-gray-600 mb-1">Psicóloga</label>
+                        <input list="psicologas" maxLength={120} value={form.psicologa} onChange={set('psicologa')} className={input} placeholder="Quién toma el psicotécnico" />
+                        <datalist id="psicologas">{psicologas.map((p) => <option key={p} value={p} />)}</datalist>
+                      </div>
+                    )}
+                    {stage === 'Devolución' && isInternal && (
+                      <div>
+                        <label className="block text-xs font-semibold text-gray-600 mb-1">Resultado</label>
+                        <select value={form.resultado} onChange={set('resultado')} className={input}>
+                          {RESULTADO_OPTIONS.map((r) => <option key={r} value={r}>{r || '—'}</option>)}
+                        </select>
+                      </div>
+                    )}
+                    <input ref={etapaRef} type="file" accept=".pdf,.doc,.docx" className="hidden" onChange={elegirArchivo} />
+                    {guardado?.file_path && !nuevo ? (
+                      <div className="flex items-center gap-2 border border-line bg-white rounded-lg px-3 py-2">
+                        <FileText className="w-4 h-4 shrink-0" style={{ color }} />
+                        <button type="button" onClick={() => bajarArchivo(guardado)} className="text-sm text-gray-700 hover:underline truncate flex-1 text-left">{guardado.file_nombre || 'Archivo'}</button>
+                        <button type="button" onClick={() => bajarArchivo(guardado)} title="Descargar" className="text-gray-400 hover:text-gray-700"><Download className="w-4 h-4" /></button>
+                        <button type="button" onClick={() => etapaRef.current?.click()} title="Reemplazar" className="text-gray-400 hover:text-gray-700"><Upload className="w-4 h-4" /></button>
+                        <button type="button" onClick={() => quitarArchivo(guardado)} title="Quitar" className="text-gray-300 hover:text-red-500"><Trash2 className="w-4 h-4" /></button>
+                      </div>
+                    ) : (
+                      <button type="button" onClick={() => etapaRef.current?.click()} className="w-full border-2 border-dashed bg-white rounded-lg py-2.5 text-sm flex items-center justify-center gap-2"
+                        style={{ borderColor: tenue(color, '66'), color }}>
+                        <Upload className="w-4 h-4" /> {nuevo ? nuevo.name : 'Adjuntar archivo (PDF o Word)'}
+                      </button>
+                    )}
+                    <textarea rows={4} value={textoDe(stage)} onChange={(e) => setTextos((t) => ({ ...t, [stage]: e.target.value }))}
+                      className={`${input} resize-y`} placeholder={`O escribí acá lo de ${stage.toLowerCase()}`} />
+                  </>
+                )}
+              </div>
+            )
+          })()}
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Fuente</label>
@@ -289,27 +332,6 @@ export default function CandidatePanel({ search, candidate, etapaInicial, psicol
             {aviso && !leyendo && <p className="text-xs text-violet-700 bg-violet-50 rounded-lg px-3 py-2 mt-1.5 flex items-start gap-1.5"><Sparkles className="w-3.5 h-3.5 mt-0.5 shrink-0" />{aviso}</p>}
           </div>
 
-          {verScreening && (
-            <div className="rounded-xl border-2 border-sky-200 bg-sky-50/60 p-3 space-y-2">
-              <p className="text-sm font-bold text-sky-800 flex items-center gap-1.5"><ClipboardCheck className="w-4 h-4" />Screening</p>
-              <input ref={screeningRef} type="file" accept=".pdf,.doc,.docx" className="hidden" onChange={elegirScreening} />
-              {candidate?.screening_path && !screeningArchivo ? (
-                <div className="flex items-center gap-2 border border-line bg-white rounded-lg px-3 py-2">
-                  <FileText className="w-4 h-4 text-sky-600 shrink-0" />
-                  <button type="button" onClick={bajarScreening} className="text-sm text-gray-700 hover:text-sky-700 hover:underline truncate flex-1 text-left">{candidate.screening_nombre || 'Archivo'}</button>
-                  <button type="button" onClick={bajarScreening} title="Descargar" className="text-gray-400 hover:text-sky-700"><Download className="w-4 h-4" /></button>
-                  <button type="button" onClick={() => screeningRef.current?.click()} title="Reemplazar" className="text-gray-400 hover:text-sky-700"><Upload className="w-4 h-4" /></button>
-                  <button type="button" onClick={quitarScreening} title="Quitar" className="text-gray-300 hover:text-red-500"><Trash2 className="w-4 h-4" /></button>
-                </div>
-              ) : (
-                <button type="button" onClick={() => screeningRef.current?.click()} className="w-full border-2 border-dashed border-sky-300 bg-white hover:border-sky-500 rounded-lg py-2.5 text-sm text-sky-700 flex items-center justify-center gap-2">
-                  <Upload className="w-4 h-4" /> {screeningArchivo ? screeningArchivo.name : 'Adjuntar archivo (PDF o Word)'}
-                </button>
-              )}
-              <textarea rows={4} value={form.screening_texto} onChange={set('screening_texto')} className={`${input} resize-y`} placeholder="O escribí acá lo del screening" />
-            </div>
-          )}
-
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Notas</label>
             <textarea rows={3} value={form.notes} onChange={set('notes')} className={`${input} resize-none`} />
@@ -341,6 +363,18 @@ export default function CandidatePanel({ search, candidate, etapaInicial, psicol
                     <span className={`absolute -left-1.5 w-3 h-3 rounded-full border-2 border-white ${esDescarte(h.stage) ? 'bg-red-400' : 'bg-brand-500'}`} />
                     <p className="text-sm text-gray-800">{h.stage}</p>
                     <p className="text-xs text-gray-400">{fechaHora(h.created_at)} · {dias} día{dias === 1 ? '' : 's'}{sig ? '' : ' (actual)'}</p>
+                    {(() => {
+                      const d = guardadoDe(h.stage)
+                      if (!d || h.stage === form.stage || historial.findIndex((x) => x.stage === h.stage) !== i) return null
+                      return (
+                        <div className="mt-1 text-xs bg-gray-50 border border-line rounded-lg px-2.5 py-1.5 space-y-1">
+                          {d.file_path && (
+                            <button type="button" onClick={() => bajarArchivo(d)} className="flex items-center gap-1 text-brand-600 hover:underline"><FileText className="w-3.5 h-3.5" />{d.file_nombre || 'Archivo'}</button>
+                          )}
+                          {d.texto && <p className="text-gray-600 whitespace-pre-line">{d.texto}</p>}
+                        </div>
+                      )
+                    })()}
                   </li>
                 )
               })}
