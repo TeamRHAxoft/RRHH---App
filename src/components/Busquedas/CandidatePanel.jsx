@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { supabase } from '../../lib/supabase'
-import { X, Upload, Download, Trash2, FileText, ExternalLink, History } from 'lucide-react'
+import { X, Upload, Download, Trash2, FileText, ExternalLink, History, Sparkles, Loader2 } from 'lucide-react'
+import { textoDelCv, datosDelCv } from '../../lib/leerCv'
 import { CONSULTORAS, FUENTES_RECLUTAMIENTO, RESULTADO_OPTIONS } from '../../lib/constants'
 import { etapasDe, esDescarte } from '../../lib/busquedas'
 import { safeName } from '../../lib/files'
@@ -28,6 +29,8 @@ export default function CandidatePanel({ search, candidate, etapaInicial, psicol
     notes: candidate?.notes || '',
   })
   const [cv, setCv] = useState(null)
+  const [leyendo, setLeyendo] = useState(false)
+  const [aviso, setAviso] = useState('')
   const [historial, setHistorial] = useState([])
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState('')
@@ -48,7 +51,32 @@ export default function CandidatePanel({ search, candidate, etapaInicial, psicol
     const f = e.target.files?.[0]
     if (!f) return
     if (f.size > MAX_MB * 1024 * 1024) { setError(`El CV supera los ${MAX_MB} MB.`); return }
-    setError(''); setCv(f)
+    setError(''); setCv(f); setAviso('')
+    autocompletar(f)
+  }
+
+  // Lee el CV y completa solo los campos que están vacíos
+  const NOMBRES = { name: 'nombre', email: 'mail', telefono: 'teléfono', linkedin: 'LinkedIn' }
+  const autocompletar = async (f) => {
+    setLeyendo(true)
+    try {
+      const datos = datosDelCv(await textoDelCv(f))
+      const completados = []
+      setForm((actual) => {
+        const nuevo = { ...actual }
+        for (const [k, v] of Object.entries(datos)) {
+          if (v && !actual[k]?.trim()) { nuevo[k] = v; completados.push(NOMBRES[k]) }
+        }
+        return nuevo
+      })
+      setAviso(completados.length
+        ? `Completamos desde el CV: ${completados.join(', ')}. Revisalos antes de guardar.`
+        : Object.keys(datos).length ? 'Los datos del CV ya estaban cargados.' : 'No encontramos datos para completar en este CV (si es una foto o un escaneo, no se puede leer).')
+    } catch {
+      setAviso('No pudimos leer este CV para completar los datos. Igual se va a guardar.')
+    } finally {
+      setLeyendo(false)
+    }
   }
 
   const guardar = async (e) => {
@@ -124,6 +152,12 @@ export default function CandidatePanel({ search, candidate, etapaInicial, psicol
         </div>
 
         <form onSubmit={guardar} className="p-5 space-y-3">
+          {!candidate && !cv && (
+            <button type="button" onClick={() => cvRef.current?.click()}
+              className="w-full rounded-xl border-2 border-dashed border-violet-300 bg-violet-50 hover:bg-violet-100 text-violet-700 py-3 px-4 text-sm font-semibold flex items-center justify-center gap-2 transition-colors">
+              <Sparkles className="w-4 h-4" />Subí el CV y completamos los datos
+            </button>
+          )}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Nombre y apellido *</label>
             <input ref={ref} required maxLength={150} value={form.name} onChange={set('name')} className={input} />
@@ -215,6 +249,8 @@ export default function CandidatePanel({ search, candidate, etapaInicial, psicol
                 <Upload className="w-4 h-4" /> {cv ? cv.name : 'Subir CV (PDF o Word)'}
               </button>
             )}
+            {leyendo && <p className="text-xs text-brand-600 mt-1.5 flex items-center gap-1.5"><Loader2 className="w-3.5 h-3.5 animate-spin" />Leyendo el CV…</p>}
+            {aviso && !leyendo && <p className="text-xs text-violet-700 bg-violet-50 rounded-lg px-3 py-2 mt-1.5 flex items-start gap-1.5"><Sparkles className="w-3.5 h-3.5 mt-0.5 shrink-0" />{aviso}</p>}
           </div>
 
           <div>
