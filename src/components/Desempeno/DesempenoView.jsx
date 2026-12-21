@@ -1,6 +1,7 @@
 import { useState, useEffect, Fragment } from 'react'
 import { supabase } from '../../lib/supabase'
-import { Plus, Trash2, MessageSquare } from 'lucide-react'
+import { Plus, Trash2, MessageSquare, Table2, BarChart3 } from 'lucide-react'
+import DesempenoReporte from './DesempenoReporte'
 import ComentariosEquipo from './ComentariosEquipo'
 import ExportButtons from '../common/ExportButtons'
 import { DESEMPENO_COLUMNS, asColumns } from '../../lib/columns'
@@ -433,6 +434,7 @@ export default function DesempenoView() {
   const currentYear = new Date().getFullYear()
   const [year, setYear] = useState(currentYear)
   const [area, setArea] = useState(AREAS[0])
+  const [vista, setVista] = useState('seguimiento')
   const [yo, setYo] = useState({ id: null, nombre: '' })
   const years = Array.from({ length: 4 }, (_, i) => currentYear - 1 + i)
 
@@ -449,7 +451,7 @@ export default function DesempenoView() {
       <div className="flex items-center justify-between">
         <Titulo seccion="desempeno" subtitulo="Octubre / noviembre — seguimiento por área y equipo">Evaluación de Desempeño Anual</Titulo>
         <div className="flex items-center gap-2 flex-wrap">
-        <ExportButtons
+        {vista === 'seguimiento' && <ExportButtons
           getExport={async () => {
             const { data, error } = await supabase.from('evaluacion_desempeno').select('*')
               .eq('year', year).eq('tipo', 'evaluacion_anual').is('trimestre', null)
@@ -476,7 +478,7 @@ export default function DesempenoView() {
               }],
             }
           }}
-        />
+        />}
         <select
           value={year}
           onChange={(e) => setYear(Number(e.target.value))}
@@ -487,6 +489,18 @@ export default function DesempenoView() {
         </div>
       </div>
 
+      <div className="flex gap-2">
+        {[['seguimiento', 'Seguimiento', Table2], ['reporte', 'Reporte', BarChart3]].map(([id, label, Icono]) => (
+          <button key={id} onClick={() => setVista(id)}
+            className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold transition-colors ${
+              vista === id ? 'bg-[#8B5CF6] text-white' : 'bg-[#8B5CF6]/10 text-[#6D28D9] hover:bg-[#8B5CF6]/20'
+            }`}>
+            <Icono className="w-4 h-4" />{label}
+          </button>
+        ))}
+      </div>
+
+      {vista === 'reporte' ? <DesempenoReporte year={year} areas={AREAS} /> : (<>
       <div className="flex gap-2 flex-wrap border-b border-line pb-3">
         {AREAS.map((a) => (
           <button
@@ -504,6 +518,7 @@ export default function DesempenoView() {
       </div>
 
       <AreaTable key={`${area}-${year}`} area={area} year={year} tipo="evaluacion_anual" trimestre={null} autor={yo.nombre} userId={yo.id} />
+      </>)}
     </div>
   )
 }
