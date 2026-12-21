@@ -205,6 +205,8 @@ export default function CandidatePanel({ search, candidate, etapaInicial, psicol
         </div>
 
         <form onSubmit={guardar} className="p-5 space-y-3">
+          {/* Fuera del desplegable, así el botón violeta funciona aunque esté cerrado */}
+          <input ref={cvRef} type="file" accept=".pdf,.doc,.docx,image/*" className="hidden" onChange={elegirCv} />
           {!candidate && !cv && (
             <button type="button" onClick={() => cvRef.current?.click()}
               className="w-full rounded-xl border-2 border-dashed border-violet-300 bg-violet-50 hover:bg-violet-100 text-violet-700 py-3 px-4 text-sm font-semibold flex items-center justify-center gap-2 transition-colors">
@@ -334,7 +336,6 @@ export default function CandidatePanel({ search, candidate, etapaInicial, psicol
 
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">CV</label>
-                <input ref={cvRef} type="file" accept=".pdf,.doc,.docx,image/*" className="hidden" onChange={elegirCv} />
                 {candidate?.cv_path && !cv ? (
                   <div className="flex items-center gap-2 border border-line rounded-lg px-3 py-2">
                     <FileText className="w-4 h-4 text-brand-600 shrink-0" />
