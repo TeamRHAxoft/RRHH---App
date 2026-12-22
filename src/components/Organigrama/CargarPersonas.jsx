@@ -94,7 +94,7 @@ export default function CargarPersonas({ origen, personas, onClose, onGuardado }
               <p className="text-sm text-ink">
                 <strong>{plural(nuevas, 'persona nueva', 'personas nuevas')}</strong>
                 {elegidas.length > nuevas && <> y <strong>{plural(elegidas.length - nuevas, 'que ya estaba y se actualiza', 'que ya estaban y se actualizan')}</strong></>}.
-                {sinJefe > 0 && ` ${plural(sinJefe, 'no tiene', 'no tienen')} a quién reportar: van arriba de todo.`}
+                {sinJefe > 0 && ` ${plural(sinJefe, 'no reporta a nadie: queda arriba de todo', 'no reportan a nadie: quedan arriba de todo')}.`}
               </p>
               {dudosas > 0 && (
                 <p className="text-sm text-yellow-900 bg-yellow-50 border border-yellow-200 rounded-lg px-3 py-2 flex gap-2"><AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />

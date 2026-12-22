@@ -60,7 +60,10 @@ export function filasDeIngresos(activos, personas) {
     const futuro = i.fecha_estimada_ingreso?.slice(0, 10) > hoy()
     return { clave: `i-${i.id}`, nombre: i.nombre_apellido.trim(), puesto: i.puesto || '', area: i.area || '', jefe: '', existente: null, dudosa: false, incluir: !futuro, nota: futuro ? `Ingresa el ${fecha(i.fecha_estimada_ingreso)}` : '', ingreso: i }
   })
-  return filas.map(({ ingreso, ...f }) => { const j = jefeSegunIngreso(ingreso, filas, personas); return { ...f, jefe: j === f.clave ? '' : j } })
+  return filas.map(({ ingreso, ...f }) => { const j = jefeSegunIngreso(ingreso, filas, personas); const jefe = j === f.clave ? '' : j
+    const lider = ingreso.lider || ingreso.solicitado_por
+    return { ...f, jefe, nota: [f.nota, !jefe && lider && `Líder: ${lider} (no está en el organigrama)`].filter(Boolean).join('. ') }
+  })
 }
 
 /** El id con el que queda una fila. Si no se incluye, su equipo pasa al jefe de más arriba. */
