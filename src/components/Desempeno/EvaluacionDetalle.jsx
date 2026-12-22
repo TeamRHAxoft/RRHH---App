@@ -69,11 +69,20 @@ function Objetivos({ datos, cambiar, r }) {
   // Siempre hay al menos uno en pantalla, listo para escribir
   const objetivos = datos.objetivos?.length ? datos.objetivos : [{ id: idInicial }]
   const poner = (id, k, v) => cambiar({ objetivos: objetivos.map((o) => (o.id === id ? { ...o, [k]: v } : o)) })
+  const [tope, setTope] = useState(null) // { id, max } cuando se quiso pasar de 100%
+  const ponerPeso = (o, v) => {
+    const otros = objetivos.reduce((t, x) => t + (x.id === o.id ? 0 : Number(x.peso) || 0), 0)
+    const max = Math.max(0, Math.round((100 - otros) * 100) / 100)
+    const pasado = Number(v) > max
+    setTope(pasado ? { id: o.id, max } : null)
+    poner(o.id, 'peso', pasado ? String(max) : Number(v) < 0 ? '0' : v)
+  }
   const sacar = (o) => {
     if (!o.objetivo?.trim() || confirm('¿Sacar este objetivo?')) cambiar({ objetivos: objetivos.filter((x) => x.id !== o.id) })
   }
   const repartir = () => {
     if (objetivos.some((o) => o.peso) && !confirm('¿Reemplazar los pesos cargados por partes iguales?')) return
+    setTope(null)
     const pesos = repartirPesos(objetivos.length)
     cambiar({ objetivos: objetivos.map((o, i) => ({ ...o, peso: String(pesos[i]) })) })
   }
@@ -89,10 +98,15 @@ function Objetivos({ datos, cambiar, r }) {
               placeholder="¿Qué se tenía que lograr?" aria-label={`Objetivo ${i + 1}`} className={`${input} resize-y`} />
             <button onClick={() => sacar(o)} aria-label={`Sacar objetivo ${i + 1}`} title="Sacar" className="p-1.5 text-gray-400 hover:text-red-500"><Trash2 className="w-4 h-4" /></button>
           </div>
+          {tope?.id === o.id && (
+            <p role="status" className="sm:ml-11 text-xs text-orange-800 bg-orange-50 rounded-lg px-3 py-2">
+              {tope.max > 0 ? `El máximo para este objetivo es ${mostrar(tope.max)}%, porque el total no puede pasar de 100%.` : 'Los otros objetivos ya suman 100%.'}{objetivos.length > 1 && ' Para darle más, bajá primero otro peso.'}
+            </p>
+          )}
           <div className="flex flex-wrap items-start gap-x-4 gap-y-3 sm:pl-11">
             <label><Rotulo>Peso</Rotulo>
               <span className="relative block w-24">
-                <input type="number" min="0" max="100" value={o.peso ?? ''} onChange={(e) => poner(o.id, 'peso', e.target.value)} aria-label={`Peso del objetivo ${i + 1}`} className={`${input} h-9 pr-7`} />
+                <input type="number" min="0" max="100" value={o.peso ?? ''} onChange={(e) => ponerPeso(o, e.target.value)} aria-label={`Peso del objetivo ${i + 1}`} className={`${input} h-9 pr-7`} />
                 <span className="absolute right-2.5 top-2 text-sm text-ink-3 pointer-events-none">%</span>
               </span>
             </label>
