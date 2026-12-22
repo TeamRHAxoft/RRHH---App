@@ -1,12 +1,13 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { supabase } from '../../lib/supabase'
 import {
-  Plus, Minus, X, Search, Network, MapPin, Camera, Trash2, ChevronDown, ChevronUp, Eye, EyeOff, Maximize2,
+  Plus, Minus, X, Search, Network, MapPin, Camera, Trash2, ChevronDown, ChevronUp, Eye, EyeOff, Maximize2, FileUp, UserPlus,
 } from 'lucide-react'
 import { useListas } from '../../lib/listas'
 import { safeName } from '../../lib/files'
 import { colorArea } from '../../lib/colores'
 import Titulo from '../common/Titulo'
+import CargarPersonas from './CargarPersonas'
 
 const BUCKET = 'organigrama'
 const MAX_FOTO_MB = 5
@@ -281,6 +282,7 @@ export default function OrganigramaView() {
   const [faltaBase, setFaltaBase] = useState(false)
   const [verEjemplo, setVerEjemplo] = useState(false)
   const [panel, setPanel] = useState(null) // null | { persona }
+  const [cargar, setCargar] = useState(null) // null | 'archivo' | 'ingresos'
   const [cerrados, setCerrados] = useState(new Set())
   const [zoom, setZoom] = useState(1)
   const [busqueda, setBusqueda] = useState('')
@@ -346,6 +348,9 @@ export default function OrganigramaView() {
                 className="flex items-center gap-1.5 text-sm px-3 py-2 rounded-lg border border-line bg-white text-gray-600 hover:text-brand-600 hover:border-brand-300">
                 {verEjemplo ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />} {verEjemplo ? 'Salir del ejemplo' : 'Ver ejemplo'}
               </button>
+              {!verEjemplo && !faltaBase && !loading && [['archivo', FileUp, 'Cargar Visio o PDF'], ['ingresos', UserPlus, 'Traer de Ingresos']].map(([id, Icono, texto]) => (
+                <button key={id} onClick={() => { setPanel(null); setCargar(id) }} className="flex items-center gap-1.5 text-sm font-medium px-3 py-2 rounded-lg border border-brand-300 bg-white text-brand-700 hover:bg-brand-50"><Icono className="w-4 h-4" /> {texto}</button>
+              ))}
               {!verEjemplo && !panel && !faltaBase && (
                 <button onClick={() => setPanel({ persona: null })} className="flex items-center gap-2 bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium px-4 py-2 rounded-lg">
                   <Plus className="w-4 h-4" /> Agregar persona
@@ -365,7 +370,7 @@ export default function OrganigramaView() {
           <div className="bg-white rounded-xl border border-dashed border-line-strong p-10 text-center">
             <Network className="w-10 h-10 text-gray-300 mx-auto" />
             <p className="text-gray-600 mt-2 font-medium">El organigrama está vacío</p>
-            <p className="text-sm text-gray-400">Tocá "Ver ejemplo" para ver cómo queda, o "Agregar persona" para empezar a cargarlo.</p>
+            <p className="text-sm text-gray-400">Cargalo desde un Visio o PDF, traé a las personas de Ingresos o agregalas de a una.</p>
           </div>
         ) : (
           <>
@@ -413,6 +418,8 @@ export default function OrganigramaView() {
           </>
         )}
       </div>
+
+      {cargar && !ejemplo && <CargarPersonas origen={cargar} personas={personas} onClose={() => setCargar(null)} onGuardado={() => { setCargar(null); setRecarga((n) => n + 1) }} />}
 
       {panel && !ejemplo && (
         <aside className="w-full xl:w-96 shrink-0 xl:sticky xl:top-4">

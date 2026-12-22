@@ -1,10 +1,15 @@
 // Lee un CV (PDF o Word .docx) en el navegador y saca mail, teléfono, LinkedIn y nombre.
 // Nada se manda afuera: todo pasa en la compu de quien lo sube.
 
-async function textoDePdf(file) {
+export async function cargarPdfjs() {
   const pdfjs = await import('pdfjs-dist')
   const { default: workerUrl } = await import('pdfjs-dist/build/pdf.worker.min.mjs?url')
   pdfjs.GlobalWorkerOptions.workerSrc = workerUrl
+  return pdfjs
+}
+
+async function textoDePdf(file) {
+  const pdfjs = await cargarPdfjs()
   const pdf = await pdfjs.getDocument({ data: await file.arrayBuffer() }).promise
   const paginas = []
   for (let i = 1; i <= Math.min(pdf.numPages, 5); i++) {
