@@ -76,19 +76,7 @@ export default function IngresosTable({ tipo, year, onDesvincular }) {
     await supabase.from('ingresos').update({ [field]: value, updated_at: new Date() }).eq('id', id)
   }
 
-  // El egreso ya quedó guardado; acá se completan las columnas de la tabla de ingresos que dicen lo mismo
-  const alDesvincular = async ({ tipo_egreso }) => {
-    const row = aDesvincular
-    setADesvincular(null)
-    const cambios = tipo_egreso === 'Renuncia' ? { renuncia: true }
-      : tipo_egreso === 'No superó período de prueba' ? { paso_periodo_prueba: false } : null
-    if (cambios) {
-      const { error } = await supabase.from('ingresos').update({ ...cambios, updated_at: new Date() }).eq('id', row.id)
-      if (error) alert(`El egreso se guardó, pero no se actualizó la tabla de ingresos: ${error.message}`)
-    }
-    fetchRows()
-    onDesvincular?.()
-  }
+  const alDesvincular = () => { setADesvincular(null); fetchRows(); onDesvincular?.() }
 
   const handleDelete = async (id) => {
     if (confirm('¿Eliminar este registro?')) {
@@ -147,7 +135,6 @@ export default function IngresosTable({ tipo, year, onDesvincular }) {
                 <th className={HEADER_BASE}>Quien lo solicita</th>
                 <th className={HEADER_BASE}>Fuente de reclutamiento</th>
                 <th className={HEADER_BASE}>Nombre y apellido del candidato</th>
-                <th className={HEADER_BASE}>Desvinculación</th>
                 <th className={HEADER_BASE}>Fecha estimada de ingreso</th>
                 {columnasEnvio.map((c) => <th key={c.id} className={HEADER_BASE}>{c.titulo}</th>)}
                 {/* Purple columns - tracking */}
@@ -157,6 +144,7 @@ export default function IngresosTable({ tipo, year, onDesvincular }) {
                 <th className={HEADER_EXTRA}>¿Se envió consulta período de prueba?</th>
                 <th className={HEADER_EXTRA}>¿Pasó el período de prueba?</th>
                 <th className={HEADER_EXTRA}>Renuncia</th>
+                <th className={HEADER_EXTRA}>Desvinculación (despido)</th>
                 <th className={HEADER_EXTRA}>¿Se entregó el Kit Tango?</th>
                 <th className={HEADER_EXTRA}>¿Es referido?</th>
                 <th className={HEADER_EXTRA}>¿Quién lo refirió?</th>
@@ -179,17 +167,6 @@ export default function IngresosTable({ tipo, year, onDesvincular }) {
                     <td className={CELL}><SelectCell value={row.solicitado_por} onChange={(v) => updateField(row.id, 'solicitado_por', v)} options={SOLICITANTES} /></td>
                     <td className={CELL}><SelectCell value={row.fuente_reclutamiento} onChange={(v) => updateField(row.id, 'fuente_reclutamiento', v)} options={FUENTES_RECLUTAMIENTO} /></td>
                     <td className={CELL + ' font-medium'}><TextCell value={row.nombre_apellido} onChange={(v) => updateField(row.id, 'nombre_apellido', v)} /></td>
-                    <td className={CELL + ' whitespace-nowrap'}>
-                      {(() => {
-                        const baja = egresoDe(egresos || [], row)
-                        if (baja) return <span title="Se modifica en la pestaña Egresos" className="text-xs font-medium text-ink-2">{baja.fecha_egreso ? `Egresó el ${fecha(baja.fecha_egreso)}` : 'Desvinculado'}</span>
-                        return (
-                          <button onClick={() => setADesvincular(row)} disabled={!egresos || !row.nombre_apellido} aria-label={`Desvincular a ${row.nombre_apellido}`} className="flex items-center gap-1.5 text-xs font-semibold text-red-700 border border-red-200 bg-red-50 hover:bg-red-100 rounded-lg px-2.5 py-1 disabled:opacity-50">
-                            <UserMinus className="w-3.5 h-3.5" />Desvincular
-                          </button>
-                        )
-                      })()}
-                    </td>
                     <td className={CELL}><DateCell value={row.fecha_estimada_ingreso} onChange={(v) => updateField(row.id, 'fecha_estimada_ingreso', v)} /></td>
                     {columnasEnvio.map((c) => {
                       const valor = registroDe(registros, row, c.id)?.enviado_el?.slice(0, 10)
@@ -201,6 +178,18 @@ export default function IngresosTable({ tipo, year, onDesvincular }) {
                     <td className={CELL + ' text-center'}><BoolCell value={row.consulta_prueba_enviada} onChange={(v) => updateField(row.id, 'consulta_prueba_enviada', v)} /></td>
                     <td className={CELL + ' text-center'}><BoolCell value={row.paso_periodo_prueba} onChange={(v) => updateField(row.id, 'paso_periodo_prueba', v)} /></td>
                     <td className={CELL + ' text-center'}><BoolCell value={row.renuncia} onChange={(v) => updateField(row.id, 'renuncia', v)} /></td>
+                    <td className={CELL + ' whitespace-nowrap'}>
+                      {(() => {
+                        const baja = egresoDe(egresos || [], row)
+                        if (baja) return <span title="Se modifica en la pestaña Egresos" className="text-xs font-medium text-ink-2">{baja.tipo_egreso === 'Despido' ? 'Desvinculado' : 'Egresó'}{baja.fecha_egreso && ` el ${fecha(baja.fecha_egreso)}`}</span>
+                        if (row.renuncia) return <span className="text-xs text-ink-3">Renunció</span>
+                        return (
+                          <button onClick={() => setADesvincular(row)} disabled={!egresos || !row.nombre_apellido} aria-label={`Desvincular a ${row.nombre_apellido}`} className="flex items-center gap-1.5 text-xs font-semibold text-red-700 border border-red-200 bg-red-50 hover:bg-red-100 rounded-lg px-2.5 py-1 disabled:opacity-50">
+                            <UserMinus className="w-3.5 h-3.5" />Desvincular
+                          </button>
+                        )
+                      })()}
+                    </td>
                     <td className={CELL + ' text-center'}><BoolCell value={row.kit_tango_entregado} onChange={(v) => updateField(row.id, 'kit_tango_entregado', v)} /></td>
                     <td className={CELL + ' text-center'}><BoolCell value={row.es_referido} onChange={(v) => updateField(row.id, 'es_referido', v)} /></td>
                     <td className={CELL}><TextCell value={row.referido_por} onChange={(v) => updateField(row.id, 'referido_por', v)} /></td>
@@ -225,7 +214,7 @@ export default function IngresosTable({ tipo, year, onDesvincular }) {
               year={year}
               inicial={{
                 nombre_apellido: aDesvincular.nombre_apellido, area: aDesvincular.area || '', puesto: aDesvincular.puesto || '',
-                fecha_ingreso: aDesvincular.fecha_estimada_ingreso?.slice(0, 10) || '',
+                fecha_ingreso: aDesvincular.fecha_estimada_ingreso?.slice(0, 10) || '', tipo_egreso: 'Despido',
               }}
               onClose={() => setADesvincular(null)}
               onAdded={alDesvincular}

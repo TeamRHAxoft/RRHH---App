@@ -6,7 +6,7 @@ import { EGRESO_COLUMNS, TIPOS_EGRESO, asColumns } from '../../lib/columns'
 import { BoolCell, DateCell, TextCell, SelectCell } from '../common/TableCells'
 import ExportButtons from '../common/ExportButtons'
 
-// Con `inicial` viene de un ingreso: ya trae los datos de la persona y pide fecha y tipo
+// Con `inicial` viene de un ingreso: es un despido y ya trae los datos de la persona
 export function AddEgresoPanel({ year, inicial, onClose, onAdded }) {
   const [form, setForm] = useState({
     nombre_apellido: '', area: '', puesto: '', fecha_ingreso: '', fecha_egreso: '', tipo_egreso: '', motivo: '', ...inicial,
@@ -35,7 +35,7 @@ export function AddEgresoPanel({ year, inicial, onClose, onAdded }) {
     }])
     setLoading(false)
     if (err) { setError(err.message); return }
-    onAdded(form)
+    onAdded()
   }
 
   return (
@@ -67,19 +67,19 @@ export function AddEgresoPanel({ year, inicial, onClose, onAdded }) {
             <input type="date" value={form.fecha_ingreso} onChange={set('fecha_ingreso')} className={input} />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Fecha de egreso{inicial && ' *'}</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{inicial ? 'Fecha de desvinculación *' : 'Fecha de egreso'}</label>
             <input type="date" required={!!inicial} aria-label="Fecha de egreso" value={form.fecha_egreso} onChange={set('fecha_egreso')} className={input} />
           </div>
         </div>
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Tipo de egreso{inicial && ' *'}</label>
-          <select required={!!inicial} aria-label="Tipo de egreso" value={form.tipo_egreso} onChange={set('tipo_egreso')} className={input}>
+        {!inicial && <div>
+          <label className="block text-sm font-medium text-gray-700 mb-1">Tipo de egreso</label>
+          <select value={form.tipo_egreso} onChange={set('tipo_egreso')} className={input}>
             <option value="">—</option>{TIPOS_EGRESO.map((o) => <option key={o}>{o}</option>)}
           </select>
-        </div>
+        </div>}
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">Motivo</label>
-          <textarea rows={2} value={form.motivo} onChange={set('motivo')} className={`${input} resize-none`} placeholder="Ej: mejor propuesta salarial" />
+          <textarea rows={2} value={form.motivo} onChange={set('motivo')} className={`${input} resize-none`} placeholder={inicial ? 'Motivo de la desvinculación' : 'Ej: mejor propuesta salarial'} />
         </div>
         {error && <p className="text-red-500 text-xs">{error}</p>}
         <div className="flex gap-3 pt-1">
