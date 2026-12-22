@@ -123,7 +123,7 @@ export default function AnalisisEquipos({ year }) {
         </button>
       </div>
       <p className="text-xs text-ink-2">
-        Incluye {leidas.length} de {total} evaluaciones anuales de {year}: las que tienen la parte del líder terminada. {CRITERIO}
+        Incluye {leidas.length} de {total} evaluaciones anuales de {year}: {year < new Date().getFullYear() ? 'las que tienen notas cargadas' : 'las que tienen la parte del líder terminada'}. {CRITERIO}
       </p>
       {compara && !a.antes && <p className="text-sm text-yellow-800 bg-yellow-50 rounded-lg px-3 py-2">Este líder no tiene evaluaciones de {year - 1}. Solo se comparan las personas que tuvieron evaluación ese año con otro líder.</p>}
 
@@ -159,7 +159,7 @@ export default function AnalisisEquipos({ year }) {
               </div>
             ))}
             <div><h4 className="font-semibold text-ink mb-1">Personas evaluadas los dos años</h4>
-              {a.evolucion.total ? <p>{a.evolucion.mejor} mejoraron, {a.evolucion.igual} quedaron igual y {a.evolucion.peor} bajaron.</p> : <p className="text-ink-2">Ninguna con puntaje final en los dos años.</p>}
+              {a.evolucion.total ? <p>Mejoraron: {a.evolucion.mejor} · Igual: {a.evolucion.igual} · Bajaron: {a.evolucion.peor}</p> : <p className="text-ink-2">Ninguna con puntaje final en los dos años.</p>}
             </div>
           </div>
         </Caja>

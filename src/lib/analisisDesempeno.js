@@ -155,7 +155,7 @@ export async function bajarPdfAnalisis({ year, comparar, secciones, equipos }) {
       ['Resultados', `ALTA: ${a.resultados.ALTA} · MEDIA: ${a.resultados.MEDIA} · BAJO: ${a.resultados.BAJO}`],
       ['Objetivos', `${a.logrados.length} de ${a.objetivos.length} con puntaje 4 o 5; ${a.flojos.length} con 2 o menos`],
       ...(comparar ? [
-        ['Personas evaluadas los dos años', a.evolucion.total ? `${a.evolucion.mejor} mejoraron, ${a.evolucion.igual} quedaron igual, ${a.evolucion.peor} bajaron` : 'Ninguna'],
+        ['Personas evaluadas los dos años', a.evolucion.total ? `Mejoraron: ${a.evolucion.mejor} · Igual: ${a.evolucion.igual} · Bajaron: ${a.evolucion.peor}` : 'Ninguna'],
         ['Competencias que subieron', nombres(a.subieron) || 'Ninguna'], ['Competencias que bajaron', nombres(a.bajaron) || 'Ninguna'],
       ] : []),
     ], { columnStyles: { 0: { cellWidth: 170, fontStyle: 'bold' } } })
