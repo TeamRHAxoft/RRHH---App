@@ -114,7 +114,7 @@ export function estadoDe(ev) {
 
 export const fechaCorta = (f) => (f ? f.slice(0, 10).split('-').reverse().join('/') : '—')
 
-/** PDF de la evaluación completa, con lugar para las firmas. */
+/** PDF de la evaluación completa. */
 export async function bajarPdfEvaluacion(ev, competencias) {
   const [{ jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')])
   const doc = new jsPDF({ unit: 'pt', format: 'a4' })
@@ -171,13 +171,12 @@ export async function bajarPdfEvaluacion(ev, competencias) {
   if (textos.length) tabla(sobre.length ? null : 'Autoevaluación', null, textos, { columnStyles: { 0: { cellWidth: 170 } } })
   if (a.comentarios_finales?.trim()) tabla('Comentarios finales del colaborador', null, [[a.comentarios_finales]])
 
-  if (y > H - 110) { doc.addPage(); y = 40 }
-  y += 50
-  doc.setDrawColor(100, 116, 130); doc.setTextColor(26, 39, 51); doc.setFont('helvetica', 'normal'); doc.setFontSize(9)
-  ;['Firma y aclaración del líder', 'Firma y aclaración del colaborador'].forEach((t, i) => {
-    const x = M + i * 270
-    doc.line(x, y, x + 220, y); doc.text(t, x, y + 13)
-  })
-  doc.text(`Fecha de feedback: ${ev.fecha_feedback ? fechaCorta(ev.fecha_feedback) : '____ / ____ / ______'}`, M, y + 36)
+  // Nombre y apellido en lugar de la firma a mano. Dice lo que quedó registrado en la app, no "firmado":
+  // hasta que cada uno entre con su cuenta, lo carga RRHH.
+  if (y > H - 130) { doc.addPage(); y = 40 }
+  tabla('Conformidad', ['', 'Nombre y apellido', 'Estado'], [
+    ['Líder', ev.lider || 'Falta cargar el líder', ev.lider_lista ? 'Evaluación completada' : 'Pendiente'],
+    ['Colaborador', ev.colaborador, ev.fecha_feedback ? `Feedback recibido el ${fechaCorta(ev.fecha_feedback)}` : 'Pendiente'],
+  ])
   doc.save(`Evaluacion_${esPrueba(ev) ? 'periodo_de_prueba_' : ''}${ev.year}_${ev.colaborador.replace(/[^\p{L}\p{N}]+/gu, '_')}.pdf`)
 }

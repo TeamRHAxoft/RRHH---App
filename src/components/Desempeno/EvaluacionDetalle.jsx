@@ -360,7 +360,7 @@ export default function EvaluacionDetalle({ ev, lista, onVolver, onGuardado }) {
   }
   const volver = () => { if (!hayCambios || confirm('Hay cambios sin guardar. ¿Salir igual?')) onVolver() }
   const bajar = async () => {
-    try { await bajarPdfEvaluacion({ ...ev, datos_lider: lider, datos_auto: auto, fecha_feedback: feedback }, competencias) }
+    try { await bajarPdfEvaluacion({ ...ev, ...listas, datos_lider: lider, datos_auto: auto, fecha_feedback: feedback }, competencias) }
     catch (e) { setMensaje({ error: true, texto: `No se pudo hacer el PDF: ${e.message}` }) }
   }
   const claveLista = parte === 'lider' ? 'lider_lista' : 'auto_lista'
