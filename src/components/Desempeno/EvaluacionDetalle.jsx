@@ -18,10 +18,12 @@ function Caja({ titulo, nota, children }) {
   )
 }
 
-function Area({ label, value, onChange, rows = 3 }) {
+function Area({ label, value, onChange, rows = 3, obligatorio, marcar }) {
+  const falta = obligatorio && marcar && !value?.trim()
   return (
-    <label className="block text-sm font-medium text-gray-700">{label}
-      <textarea rows={rows} maxLength={4000} value={value || ''} onChange={(e) => onChange(e.target.value)} className={`${input} mt-1 font-normal`} />
+    <label className="block text-sm font-medium text-gray-700">{label}{obligatorio && <span className="text-red-600"> *</span>}
+      <textarea rows={rows} maxLength={4000} value={value || ''} aria-required={obligatorio} aria-invalid={!!falta} onChange={(e) => onChange(e.target.value)} className={`${input} mt-1 font-normal ${falta ? '!border-red-400 !bg-red-50' : ''}`} />
+      {falta && <span className="block text-xs font-normal text-red-600">Este campo es obligatorio.</span>}
     </label>
   )
 }
@@ -64,7 +66,7 @@ function Competencias({ competencias, datos, cambiar, labelObs }) {
 
 const Rotulo = ({ children }) => <span className="block h-5 text-xs font-medium text-ink-2">{children}</span>
 
-function Objetivos({ datos, cambiar, r }) {
+function Objetivos({ datos, cambiar, r, marcar }) {
   const [idInicial] = useState(nuevoId)
   // Siempre hay al menos uno en pantalla, listo para escribir
   const objetivos = datos.objetivos?.length ? datos.objetivos : [{ id: idInicial }]
@@ -142,23 +144,23 @@ function Objetivos({ datos, cambiar, r }) {
         <div className="h-2 rounded-full bg-gray-100 overflow-hidden"><div className="h-full rounded-full transition-all" style={{ width: `${Math.min(100, Math.max(0, r.pesoTotal))}%`, background: color }} /></div>
         {r.notaObjetivos != null && <p className="text-sm text-ink-2">Nota de los objetivos: <b className="text-ink">{mostrar(r.notaObjetivos)}</b> de 5</p>}
       </div>
-      <Area label="Comentarios del líder (opcional)" value={datos.comentarios} onChange={(v) => cambiar({ comentarios: v })} />
+      <Area label="Comentarios del líder" obligatorio marcar={marcar} value={datos.comentarios} onChange={(v) => cambiar({ comentarios: v })} />
     </Caja>
   )
 }
 
-function ParteLider({ ev, datos, cambiar, competencias, r }) {
+function ParteLider({ ev, datos, cambiar, competencias, r, marcar }) {
   const plan = datos.plan || []
   const enLista = (clave, lista, id, k, v) => cambiar({ [clave]: lista.map((x) => (x.id === id ? { ...x, [k]: v } : x)) })
   const carrera = (id, k, v) => cambiar({ carrera: { ...datos.carrera, [id]: { ...datos.carrera?.[id], [k]: v } } })
   return (
     <>
-      <Objetivos datos={datos} cambiar={cambiar} r={r} />
+      <Objetivos datos={datos} cambiar={cambiar} r={r} marcar={marcar} />
 
       <Caja titulo="2. Competencias" nota="Justificá cada nota en las observaciones.">
         <Escala />
         <Competencias competencias={competencias} datos={datos} cambiar={cambiar} labelObs="Observaciones" />
-        <Area label="Resumen cualitativo" value={datos.resumen} onChange={(v) => cambiar({ resumen: v })} />
+        <Area label="Resumen cualitativo" obligatorio marcar={marcar} value={datos.resumen} onChange={(v) => cambiar({ resumen: v })} />
       </Caja>
 
       <Caja titulo="3. Plan de acción" nota="Lo completan juntos el líder y el colaborador.">
@@ -284,6 +286,7 @@ export default function EvaluacionDetalle({ ev, lista, onVolver, onGuardado }) {
   const [cambios, setCambios] = useState({}) // solo se guarda lo que se tocó
   const [guardando, setGuardando] = useState(false)
   const [mensaje, setMensaje] = useState(null)
+  const [marcar, setMarcar] = useState(false) // resaltar los obligatorios vacíos
 
   const tocar = (k) => { setCambios((c) => ({ ...c, [k]: true })); setMensaje(null) }
   const cambiarLider = (x) => { setLider((d) => ({ ...d, ...x })); tocar('datos_lider') }
@@ -294,7 +297,15 @@ export default function EvaluacionDetalle({ ev, lista, onVolver, onGuardado }) {
   const r = calcular(lider, competenciasDe(lista, lider))
   const est = estadoDe({ ...listas, fecha_feedback: feedback })
 
+  // Se puede guardar a medias, pero no dar por terminada la parte del líder ni cerrar sin estos textos
+  const faltanTextos = [!lider.comentarios?.trim() && 'los comentarios del líder', !lider.resumen?.trim() && 'el resumen cualitativo'].filter(Boolean)
+  const pedirTextos = () => {
+    setMarcar(true); setParte('lider')
+    setMensaje({ error: true, texto: `Falta completar ${faltanTextos.join(' y ')}.` })
+  }
+
   const guardar = async () => {
+    if ((listas.lider_lista || feedback) && faltanTextos.length) { pedirTextos(); return }
     const todo = { datos_lider: lider, datos_auto: auto, ...listas, fecha_feedback: feedback || null }
     const datos = Object.fromEntries(Object.keys(cambios).map((k) => [k, todo[k]]))
     setGuardando(true)
@@ -334,13 +345,16 @@ export default function EvaluacionDetalle({ ev, lista, onVolver, onGuardado }) {
         ))}
       </div>
 
-      {parte === 'lider' && <ParteLider ev={ev} datos={lider} cambiar={cambiarLider} competencias={competencias} r={r} />}
+      {parte === 'lider' && <ParteLider ev={ev} datos={lider} cambiar={cambiarLider} competencias={competencias} r={r} marcar={marcar} />}
       {parte === 'auto' && <ParteAuto datos={auto} cambiar={cambiarAuto} competencias={competencias} objetivos={(lider.objetivos || []).filter((o) => o.objetivo?.trim())} />}
       {parte === 'cierre' && <Cierre lider={lider} auto={auto} cambiarLider={cambiarLider} cambiarAuto={cambiarAuto} competencias={competencias} r={r} feedback={feedback} setFeedback={(v) => { setFeedback(v); tocar('fecha_feedback') }} />}
 
       {parte !== 'cierre' && (
         <label className="flex items-center gap-2 bg-white rounded-xl border border-line p-4 text-sm font-medium text-ink">
-          <input type="checkbox" checked={listas[claveLista]} onChange={(e) => { setListas((s) => ({ ...s, [claveLista]: e.target.checked })); tocar(claveLista) }} />
+          <input type="checkbox" checked={listas[claveLista]} onChange={(e) => {
+            if (parte === 'lider' && e.target.checked && faltanTextos.length) { pedirTextos(); return }
+            setListas((s) => ({ ...s, [claveLista]: e.target.checked })); tocar(claveLista)
+          }} />
           {parte === 'lider' ? 'La parte del líder está terminada' : 'La autoevaluación está terminada'}
         </label>
       )}
