@@ -16,7 +16,7 @@ const fechaHora = (f) => new Date(f).toLocaleDateString('es-AR', { day: 'numeric
 
 export default function CandidatePanel({ search, candidate, etapaInicial, psicologas = [], onClose, onSaved }) {
   const isInternal = search.type === 'interna'
-  const STAGES = etapasDe(search.type)
+  const STAGES = etapasDe(search, [candidate?.stage, etapaInicial])
   const [form, setForm] = useState({
     name: candidate?.name || '',
     stage: candidate?.stage || etapaInicial || STAGES[0],
@@ -110,7 +110,7 @@ export default function CandidatePanel({ search, candidate, etapaInicial, psicol
       stage: form.stage,
       stage_date: form.stage_date || null,
       fuente: form.fuente || null,
-      psicologa: isInternal ? null : (form.psicologa.trim() || null),
+      psicologa: form.psicologa.trim() || null,
       consultora: isInternal ? null : (form.consultora || null),
       email: form.email.trim() || null,
       telefono: form.telefono.trim() || null,
@@ -284,7 +284,7 @@ export default function CandidatePanel({ search, candidate, etapaInicial, psicol
                   <input maxLength={300} value={form.motivo_descarte} onChange={set('motivo_descarte')} className={input} placeholder="Motivo. Ej: No cumple el perfil técnico" />
                 ) : (
                   <>
-                    {stage === 'Psicotécnico' && !isInternal && (
+                    {stage === 'Psicotécnico' && (
                       <div>
                         <label className="block text-xs font-semibold text-gray-600 mb-1">Psicóloga</label>
                         <input list="psicologas" maxLength={120} value={form.psicologa} onChange={set('psicologa')} className={input} placeholder="Quién toma el psicotécnico" />

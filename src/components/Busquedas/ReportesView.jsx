@@ -3,11 +3,12 @@ import { supabase } from '../../lib/supabase'
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from 'recharts'
 import { Users, Briefcase, TrendingUp, Building2 } from 'lucide-react'
 import ExportButtons from '../common/ExportButtons'
+import { embudoDe } from '../../lib/busquedas'
 import { CANDIDATO_COLUMNS, asColumns, candidatosConBusqueda } from '../../lib/columns'
 
 const STAGES = [
   'CV Recibido', 'Screening', 'Test', 'Entrevista con Líder',
-  '2da Entrevista con Líder', 'Psicotécnico', 'Preocupacional',
+  '2da Entrevista con Líder', 'Psicotécnico', 'Evaluación de potencial', 'Preocupacional',
   'Propuesta Laboral', 'Ingreso',
 ]
 
@@ -173,9 +174,10 @@ export default function ReportesView() {
               <tbody className="divide-y divide-gray-50">
                 {searches.map((s) => {
                   const searchCandidates = candidates.filter((c) => c.search_id === s.id)
+                  const etapas = embudoDe(s, searchCandidates.map((c) => c.stage))
                   const mostAdvanced = searchCandidates.reduce((max, c) => {
-                    const idx = STAGES.indexOf(c.stage)
-                    return idx > STAGES.indexOf(max) ? c.stage : max
+                    const idx = etapas.indexOf(c.stage)
+                    return idx > etapas.indexOf(max) ? c.stage : max
                   }, 'CV Recibido')
                   return (
                     <tr key={s.id}>

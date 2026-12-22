@@ -33,8 +33,9 @@ export default function SearchRow({ search, candidates, onRefresh, onEdit, onOpe
   const [etapa, setEtapa] = useState(null)
   const [ingresoCandidate, setIngresoCandidate] = useState(null)
   const isInternal = search.type === 'interna'
-  const embudo = embudoDe(search.type)
-  const STAGES = etapasDe(search.type)
+  const enUso = candidates.map((c) => c.stage)
+  const embudo = embudoDe(search, enUso)
+  const STAGES = etapasDe(search, enUso)
   const enPausa = search.status === 'pausa'
   const dias = diasDesde(search.fecha_apertura || search.created_at)
   const descartados = candidates.filter((c) => esDescarte(c.stage))

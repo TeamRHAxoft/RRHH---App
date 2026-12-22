@@ -18,6 +18,8 @@ export const STAGES_INTERNAL = [
   'Entrevista individual',
   'Test o Assessment Center (opcional)',
   'Entrevista con el Líder',
+  'Evaluación de potencial', // solo mandos medios
+  'Psicotécnico', // el resto
   'Devolución',
 ]
 
