@@ -36,6 +36,9 @@ export const CONSULTORAS = [
   'CV enviado a la consultora',
 ]
 
+// Solapas de Evaluación de Desempeño → Seguimiento (después se editan desde la app)
+export const AREAS_DESEMPENO = ['Desarrollo', 'Comercial', 'Administración', 'Backoffice', 'Servicios', 'Tfactura']
+
 export const AREAS = [
   'Desarrollo',
   'Tfactura',

@@ -1,6 +1,6 @@
 // Opciones de los desplegables. Se guardan en la tabla opciones_listas y se editan desde la app.
 import { createContext, useContext } from 'react'
-import { AREAS, PUESTOS, SOLICITANTES, FUENTES_RECLUTAMIENTO } from './constants'
+import { AREAS, AREAS_DESEMPENO, PUESTOS, SOLICITANTES, FUENTES_RECLUTAMIENTO } from './constants'
 
 // usos: dónde está guardado cada valor, para corregirlo también ahí al cambiarle el nombre
 export const LISTAS = [
@@ -8,10 +8,16 @@ export const LISTAS = [
   { id: 'puesto', titulo: 'Puestos', base: PUESTOS, usos: [['ingresos', 'puesto'], ['egresos', 'puesto'], ['promociones_internas', 'puesto_anterior'], ['promociones_internas', 'puesto_actual']] },
   { id: 'lider', titulo: 'Líderes / Quien lo solicita', base: SOLICITANTES, usos: [['ingresos', 'solicitado_por'], ['ingresos', 'lider'], ['searches', 'solicitante'], ['promociones_internas', 'lider_anterior'], ['promociones_internas', 'lider_actual']] },
   { id: 'fuente', titulo: 'Fuentes de reclutamiento', base: FUENTES_RECLUTAMIENTO, usos: [['ingresos', 'fuente_reclutamiento'], ['candidates', 'fuente']] },
+  // Las solapas de Seguimiento. Van en el orden en que se cargaron, no alfabético.
+  { id: 'area_desempeno', titulo: 'Áreas de Desempeño', base: AREAS_DESEMPENO, enOrden: true, sql: 'areas_desempeno.sql', usos: [['evaluacion_desempeno', 'area'], ['evaluaciones_personales', 'area']],
+    alQuitar: 'Deja de aparecer en Seguimiento junto con sus equipos. No se borra nada: lo ya cargado sigue contando en el Reporte, y si la volvés a agregar con el mismo nombre, vuelven los equipos.' },
 ]
 
 export const ordenar = (valores) => [...valores].sort((a, b) => a.localeCompare(b, 'es'))
-export const BASE = Object.fromEntries(LISTAS.map((l) => [l.id, ordenar(l.base)]))
+export const BASE = Object.fromEntries(LISTAS.map((l) => [l.id, l.enOrden ? l.base : ordenar(l.base)]))
+/** Las filas guardadas de una lista, en el orden en que se muestran. */
+export const filasDe = (l, filas) => filas.filter((f) => f.lista === l.id)
+  .sort((a, b) => (l.enOrden && (a.created_at || '').localeCompare(b.created_at || '')) || a.valor.localeCompare(b.valor, 'es'))
 /** Para no cargar dos veces lo mismo con distinta mayúscula o tilde. */
 export const clave = (t) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/\s+/g, ' ').trim()
 

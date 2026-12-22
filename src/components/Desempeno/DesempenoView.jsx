@@ -8,8 +8,7 @@ import ComentariosEquipo from './ComentariosEquipo'
 import ExportButtons from '../common/ExportButtons'
 import { DESEMPENO_COLUMNS, asColumns } from '../../lib/columns'
 import Titulo from '../common/Titulo'
-
-const AREAS = ['Desarrollo', 'Comercial', 'Administración', 'Backoffice', 'Servicios', 'Tfactura']
+import { useListas } from '../../lib/listas'
 
 const EQUIPOS_POR_AREA = {
   'Desarrollo':     ['EECC (AB)','EECC (JV)','EECC (AR)','Plataforma','Restó','Nexo','Empleados','TeamQ','E-Commerce','Framework','ERP Stock','ERP Tesorería','ERP Compras','Ventas','Facturador (MF)','Facturador (LY)','Pagos digitales','Pedidos'],
@@ -205,10 +204,20 @@ function AreaTable({ area, year, tipo, trimestre, autor, userId }) {
 
   const fetchRows = async () => {
     setLoading(true)
-    const { data } = await buildQuery()
+    const { data, error } = await buildQuery()
 
-    if ((data || []).length === 0 && (EQUIPOS_POR_AREA[area] || []).length > 0) {
-      const toInsert = EQUIPOS_POR_AREA[area].map((equipo) => ({
+    let equipos = []
+    if (!error && data.length === 0) {
+      equipos = EQUIPOS_POR_AREA[area] || []
+      // Áreas agregadas o renombradas: un año nuevo arranca con los equipos del último año cargado
+      if (!equipos.length) {
+        const { data: previos } = await supabase.from('evaluacion_desempeno').select('year, nombre_mando_medio')
+          .eq('area', area).eq('tipo', tipo).lt('year', year).order('year', { ascending: false }).order('created_at', { ascending: true })
+        equipos = [...new Set((previos || []).filter((p) => p.year === previos[0].year && p.nombre_mando_medio).map((p) => p.nombre_mando_medio))]
+      }
+    }
+    if (equipos.length) {
+      const toInsert = equipos.map((equipo) => ({
         area, year, tipo,
         trimestre: trimestre || null,
         nombre_mando_medio: equipo,
@@ -435,7 +444,16 @@ function AreaTable({ area, year, tipo, trimestre, autor, userId }) {
 export default function DesempenoView() {
   const currentYear = new Date().getFullYear()
   const [year, setYear] = useState(currentYear)
-  const [area, setArea] = useState(AREAS[0])
+  const { listas, editar, cambio } = useListas()
+  const areas = listas.area_desempeno
+  const [elegida, setArea] = useState('')
+  // Si se le cambia el nombre al área abierta, sigue abierta
+  const [cambioVisto, setCambioVisto] = useState(cambio)
+  if (cambio !== cambioVisto) {
+    setCambioVisto(cambio)
+    if (cambio?.lista === 'area_desempeno' && cambio.de === elegida) setArea(cambio.a)
+  }
+  const area = areas.includes(elegida) ? elegida : areas[0]
   const [vista, setVista] = useState('seguimiento')
   const [yo, setYo] = useState({ id: null, nombre: '' })
   const years = Array.from({ length: 4 }, (_, i) => currentYear - 1 + i)
@@ -502,9 +520,9 @@ export default function DesempenoView() {
         ))}
       </div>
 
-      {vista === 'analisis' ? <AnalisisEquipos key={year} year={year} /> : vista === 'reporte' ? <DesempenoReporte year={year} areas={AREAS} /> : vista === 'personas' ? <EvaluacionesPersonas key={year} year={year} areas={AREAS} /> : (<>
+      {vista === 'analisis' ? <AnalisisEquipos key={year} year={year} /> : vista === 'reporte' ? <DesempenoReporte year={year} areas={areas} /> : vista === 'personas' ? <EvaluacionesPersonas key={year} year={year} areas={areas} /> : (<>
       <div className="flex gap-2 flex-wrap border-b border-line pb-3">
-        {AREAS.map((a) => (
+        {areas.map((a) => (
           <button
             key={a}
             onClick={() => setArea(a)}
@@ -517,6 +535,9 @@ export default function DesempenoView() {
             {a}
           </button>
         ))}
+        <button onClick={() => editar('area_desempeno')} className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium border border-dashed border-brand-300 text-brand-600 hover:bg-brand-50">
+          <Plus className="w-4 h-4" />Agregar o modificar áreas
+        </button>
       </div>
 
       <AreaTable key={`${area}-${year}`} area={area} year={year} tipo="evaluacion_anual" trimestre={null} autor={yo.nombre} userId={yo.id} />

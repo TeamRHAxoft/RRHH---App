@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { supabase } from '../../lib/supabase'
 import { Plus, Pencil, Trash2, Check, X } from 'lucide-react'
-import { LISTAS, BASE, ListasContext, ordenar, clave } from '../../lib/listas'
+import { LISTAS, BASE, ListasContext, filasDe, clave } from '../../lib/listas'
 
 const campo = 'flex-1 min-w-0 border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-400 bg-white'
 
@@ -12,7 +12,9 @@ function EditorListas({ inicial, filas, error, recargar, onRenombrar, onClose })
   const [aviso, setAviso] = useState('')
   const [ocupado, setOcupado] = useState(false)
   const lista = LISTAS.find((l) => l.id === id)
-  const propias = filas.filter((f) => f.lista === id).sort((a, b) => a.valor.localeCompare(b.valor, 'es'))
+  const propias = filasDe(lista, filas)
+  // Una lista nueva necesita que se corra su archivo en la base antes de poder editarla
+  const falta = error || (lista.sql && !propias.length ? `Falta correr ${lista.sql}.` : '')
 
   const revisar = (texto, salvo) => {
     if (!texto) return 'Escribí un nombre.'
@@ -53,7 +55,8 @@ function EditorListas({ inicial, filas, error, recargar, onRenombrar, onClose })
     })
   }
   const quitar = (fila) => {
-    if (!confirm(`¿Sacar «${fila.valor}» de la lista? Los registros que ya la tienen no cambian.`)) return
+    if (lista.enOrden && propias.length === 1) { setAviso('Tiene que quedar al menos una. Agregá otra antes de sacarla.'); return }
+    if (!confirm(`¿Sacar «${fila.valor}» de la lista? ${lista.alQuitar || 'Los registros que ya la tienen no cambian.'}`)) return
     hacer(async () => { ok(await supabase.from('opciones_listas').delete().eq('id', fila.id)); await recargar() })
   }
 
@@ -71,7 +74,7 @@ function EditorListas({ inicial, filas, error, recargar, onRenombrar, onClose })
                 className={`px-3 py-1.5 rounded-lg text-sm font-semibold border ${l.id === id ? 'bg-brand-600 border-brand-600 text-white' : 'border-line text-ink-2 hover:bg-gray-50'}`}>{l.titulo}</button>
             ))}
           </div>
-          {error ? <p className="text-sm text-amber-800 bg-amber-50 rounded-lg px-3 py-2">Todavía no está preparada la base de datos para editar las opciones. ({error})</p> : (
+          {falta ? <p className="text-sm text-amber-800 bg-amber-50 rounded-lg px-3 py-2">Todavía no está preparada la base de datos para editar las opciones. ({falta})</p> : (
             <>
               <form onSubmit={agregar} className="flex gap-2">
                 <input value={nueva} maxLength={120} onChange={(e) => setNueva(e.target.value)} placeholder="Nueva opción" aria-label="Nueva opción" className={campo} />
@@ -122,7 +125,10 @@ export default function ListasProvider({ children }) {
 
   const valor = useMemo(() => ({
     // Mientras no haya nada guardado, valen las opciones de siempre
-    listas: filas.length ? Object.fromEntries(LISTAS.map((l) => [l.id, ordenar(filas.filter((f) => f.lista === l.id).map((f) => f.valor))])) : BASE,
+    listas: filas.length ? Object.fromEntries(LISTAS.map((l) => {
+      const valores = filasDe(l, filas).map((f) => f.valor)
+      return [l.id, l.enOrden && !valores.length ? BASE[l.id] : valores]
+    })) : BASE,
     editar: (lista) => { setAbierta(lista); recargar() },
     cambio,
   }), [filas, cambio, recargar])
