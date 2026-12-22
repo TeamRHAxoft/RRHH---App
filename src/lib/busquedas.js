@@ -14,6 +14,9 @@ export const ESTADOS_BUSQUEDA = [
 ]
 export const MOTIVOS_CIERRE = ['Cubierta', 'Cancelada', 'Se cubrió internamente', 'Otro']
 export const MODALIDADES = ['Presencial', 'Híbrida', 'Remota']
+export const SENIORITIES = ['Trainee', 'JR', 'SSR', 'SR']
+// Las referencias laborales se piden solo para estos puestos
+export const pideReferencias = (seniority) => ['SSR', 'SR'].includes(seniority)
 export const PRIORIDADES = ['Alta', 'Media', 'Baja']
 export const TONO_PRIORIDAD = { Alta: 'text-red-600', Media: 'text-amber-600', Baja: 'text-gray-500' }
 

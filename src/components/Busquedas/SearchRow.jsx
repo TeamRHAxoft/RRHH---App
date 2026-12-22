@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import {
-  Pencil, Trash2, Handshake, Archive, UserPlus, Users, CalendarDays, User, MapPin, FileText, UserCheck, Pause, Play, Flame,
+  Pencil, Trash2, Handshake, Archive, UserPlus, Users, CalendarDays, User, MapPin, FileText, UserCheck, Pause, Play, Flame, Award,
 } from 'lucide-react'
 import AddIngresoModal from '../Ingresos/AddIngresoModal'
 import { embudoDe, etapasDe, esDescarte, diasDesde, iniciales, MOTIVOS_CIERRE, colorEtapa, colorDias, COLOR_PRIORIDAD, COLOR_DESCARTE } from '../../lib/busquedas'
@@ -106,6 +106,7 @@ export default function SearchRow({ search, candidates, onRefresh, onEdit, onOpe
       <div className="flex flex-wrap items-center gap-2 px-5 pb-3">
         <Dato icono={CalendarDays} color={colorDias(dias)}>{dias === null ? '—' : `${dias} día${dias === 1 ? '' : 's'} abierta`}</Dato>
         {cPrio && <Dato icono={Flame} color={cPrio}>Prioridad {search.prioridad.toLowerCase()}</Dato>}
+        {search.seniority && <Dato icono={Award} color="#8B5CF6">{search.seniority}</Dato>}
         <Dato icono={Users} color="#6366F1">{search.vacantes || 1} vacante{(search.vacantes || 1) === 1 ? '' : 's'}</Dato>
         {search.solicitante && <Dato icono={User} color="#0F5B80">{search.solicitante}</Dato>}
         {!isInternal && <Dato icono={Handshake} color={search.consultora ? '#8B5CF6' : '#64748B'}>{search.consultora || 'Sin consultora'}</Dato>}

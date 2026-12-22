@@ -1,9 +1,9 @@
 import { useState, useEffect, useRef } from 'react'
 import { supabase } from '../../lib/supabase'
-import { X, Upload, Download, Trash2, FileText, ExternalLink, History, Sparkles, Loader2, ClipboardCheck, User, ChevronDown, ChevronUp } from 'lucide-react'
+import { X, Upload, Download, Trash2, FileText, ExternalLink, History, Sparkles, Loader2, ClipboardCheck, User, ChevronDown, ChevronUp, PhoneCall } from 'lucide-react'
 import { textoDelCv, datosDelCv } from '../../lib/leerCv'
 import { CONSULTORAS, FUENTES_RECLUTAMIENTO, RESULTADO_OPTIONS } from '../../lib/constants'
-import { etapasDe, esDescarte, colorEtapa } from '../../lib/busquedas'
+import { etapasDe, esDescarte, colorEtapa, pideReferencias } from '../../lib/busquedas'
 import { tenue } from '../../lib/colores'
 import { safeName } from '../../lib/files'
 
@@ -30,12 +30,16 @@ export default function CandidatePanel({ search, candidate, etapaInicial, psicol
     motivo_descarte: candidate?.motivo_descarte || '',
     resultado: candidate?.resultado || '',
     notes: candidate?.notes || '',
+    referencias_texto: candidate?.referencias_texto || '',
   })
   const [cv, setCv] = useState(null)
   const [etapaDatos, setEtapaDatos] = useState([]) // lo guardado de cada etapa
   const [textos, setTextos] = useState({}) // { etapa: texto } lo que se escribió ahora
   const [archivos, setArchivos] = useState({}) // { etapa: File } lo que se eligió ahora
   const etapaRef = useRef(null)
+  const [referencias, setReferencias] = useState([]) // archivos de referencias ya guardados
+  const [refNuevas, setRefNuevas] = useState([]) // archivos elegidos ahora
+  const refRef = useRef(null)
   const [leyendo, setLeyendo] = useState(false)
   const [aviso, setAviso] = useState('')
   const [verDatos, setVerDatos] = useState(false)
@@ -54,10 +58,14 @@ export default function CandidatePanel({ search, candidate, etapaInicial, psicol
       .then(({ data }) => setHistorial(data || []))
     supabase.from('candidate_etapa_datos').select('*').eq('candidate_id', candidate.id)
       .then(({ data }) => setEtapaDatos(data || []))
+    supabase.from('candidate_referencias').select('*').eq('candidate_id', candidate.id).order('created_at')
+      .then(({ data }) => setReferencias(data || []))
   }, [candidate])
 
   const guardadoDe = (stage) => etapaDatos.find((d) => d.stage === stage)
   const textoDe = (stage) => textos[stage] ?? guardadoDe(stage)?.texto ?? ''
+  // Solo SSR y SR; si ya hay algo cargado se sigue viendo aunque cambie el seniority
+  const verReferencias = pideReferencias(search.seniority) || referencias.length > 0 || !!candidate?.referencias_texto
 
 
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }))
@@ -110,6 +118,7 @@ export default function CandidatePanel({ search, candidate, etapaInicial, psicol
       motivo_descarte: esDescarte(form.stage) ? (form.motivo_descarte.trim() || null) : null,
       resultado: isInternal ? (form.resultado || null) : candidate?.resultado ?? null,
       notes: form.notes,
+      ...(verReferencias && { referencias_texto: form.referencias_texto.trim() || null }),
       updated_at: new Date(),
     }
     let id = candidate?.id
@@ -142,6 +151,21 @@ export default function CandidatePanel({ search, candidate, etapaInicial, psicol
       }
       const { error: eErr } = await supabase.from('candidate_etapa_datos').upsert(fila, { onConflict: 'candidate_id,stage' })
       if (eErr) { setGuardando(false); setError(`No se guardó lo de ${stage}: ${eErr.message}`); return }
+    }
+    // Referencias laborales: uno o más archivos
+    for (const archivo of refNuevas) {
+      const path = `${id}/referencia-${crypto.randomUUID()}-${safeName(archivo.name)}`
+      const { error: upErr } = await supabase.storage.from(BUCKET).upload(path, archivo, { contentType: archivo.type || undefined })
+      if (upErr) { setGuardando(false); setError(`Se guardó el candidato, pero no la referencia ${archivo.name}: ${upErr.message}`); return }
+      const { data: fila, error: rErr } = await supabase.from('candidate_referencias')
+        .insert([{ candidate_id: id, file_path: path, file_nombre: archivo.name }]).select().single()
+      if (rErr) {
+        await supabase.storage.from(BUCKET).remove([path])
+        setGuardando(false); setError(`No se guardó la referencia ${archivo.name}: ${rErr.message}`); return
+      }
+      // Si falla una más adelante, al reintentar no se duplica esta
+      setReferencias((l) => [...l, fila])
+      setRefNuevas((l) => l.filter((f) => f !== archivo))
     }
     setGuardando(false)
     onSaved()
@@ -181,6 +205,22 @@ export default function CandidatePanel({ search, candidate, etapaInicial, psicol
     if (!f) return
     if (f.size > MAX_MB * 1024 * 1024) { setError(`El archivo supera los ${MAX_MB} MB.`); return }
     setError(''); setArchivos((a) => ({ ...a, [form.stage]: f }))
+  }
+
+  const elegirReferencias = (e) => {
+    const elegidas = [...(e.target.files || [])]
+    e.target.value = ''
+    const grandes = elegidas.filter((f) => f.size > MAX_MB * 1024 * 1024)
+    setError(grandes.length ? `Supera los ${MAX_MB} MB: ${grandes.map((f) => f.name).join(', ')}` : '')
+    setRefNuevas((l) => [...l, ...elegidas.filter((f) => !grandes.includes(f))])
+  }
+
+  const quitarReferencia = async (r) => {
+    if (!confirm(`¿Quitar la referencia "${r.file_nombre || 'archivo'}"?`)) return
+    const { error: err } = await supabase.from('candidate_referencias').delete().eq('id', r.id)
+    if (err) { setError(`No se pudo quitar: ${err.message}`); return }
+    await supabase.storage.from(BUCKET).remove([r.file_path])
+    setReferencias((l) => l.filter((x) => x.id !== r.id))
   }
 
   const borrar = async () => {
@@ -283,6 +323,34 @@ export default function CandidatePanel({ search, candidate, etapaInicial, psicol
               </div>
             )
           })()}
+          {verReferencias && (
+            <div className="rounded-xl border-2 border-violet-200 bg-violet-50/50 p-3 space-y-2">
+              <p className="text-sm font-bold flex items-center gap-1.5 text-violet-700"><PhoneCall className="w-4 h-4" />Referencias laborales</p>
+              <input ref={refRef} type="file" multiple accept=".pdf,.doc,.docx" className="hidden" onChange={elegirReferencias} />
+              {referencias.map((r) => (
+                <div key={r.id} className="flex items-center gap-2 border border-line bg-white rounded-lg px-3 py-2">
+                  <FileText className="w-4 h-4 shrink-0 text-violet-600" />
+                  <button type="button" onClick={() => bajarArchivo(r)} title="Descargar" className="text-sm text-gray-700 hover:underline truncate flex-1 text-left">{r.file_nombre || 'Archivo'}</button>
+                  <button type="button" onClick={() => bajarArchivo(r)} title="Descargar" className="text-gray-400 hover:text-gray-700"><Download className="w-4 h-4" /></button>
+                  <button type="button" onClick={() => quitarReferencia(r)} title="Quitar" className="text-gray-300 hover:text-red-500"><Trash2 className="w-4 h-4" /></button>
+                </div>
+              ))}
+              {refNuevas.map((f, i) => (
+                <div key={i} className="flex items-center gap-2 border border-dashed border-violet-300 bg-white rounded-lg px-3 py-2">
+                  <FileText className="w-4 h-4 shrink-0 text-violet-400" />
+                  <span className="text-sm text-gray-700 truncate flex-1">{f.name}</span>
+                  <span className="text-xs text-gray-400 shrink-0">Falta guardar</span>
+                  <button type="button" onClick={() => setRefNuevas((l) => l.filter((x) => x !== f))} title="Quitar" className="text-gray-300 hover:text-red-500"><X className="w-4 h-4" /></button>
+                </div>
+              ))}
+              <button type="button" onClick={() => refRef.current?.click()}
+                className="w-full border-2 border-dashed border-violet-300 bg-white text-violet-700 rounded-lg py-2.5 text-sm flex items-center justify-center gap-2">
+                <Upload className="w-4 h-4" />{referencias.length + refNuevas.length ? 'Adjuntar otra referencia' : 'Adjuntar referencias (PDF o Word)'}
+              </button>
+              <textarea rows={3} value={form.referencias_texto} onChange={set('referencias_texto')} className={`${input} resize-y`}
+                placeholder="Con quién hablaste, de qué empresa y qué te dijo" />
+            </div>
+          )}
           <button type="button" onClick={() => setVerDatos((v) => !v)}
             className="w-full flex items-center justify-between gap-2 text-sm font-semibold text-gray-600 border border-line rounded-lg px-3 py-2 hover:bg-gray-50">
             <span className="flex items-center gap-1.5"><User className="w-4 h-4 text-gray-400" />Datos del candidato</span>

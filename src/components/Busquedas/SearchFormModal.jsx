@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import { supabase } from '../../lib/supabase'
 import { X } from 'lucide-react'
 import { AREAS, SOLICITANTES, CONSULTORAS } from '../../lib/constants'
-import { MODALIDADES, PRIORIDADES } from '../../lib/busquedas'
+import { MODALIDADES, PRIORIDADES, SENIORITIES } from '../../lib/busquedas'
 
 const hoy = () => new Date().toISOString().slice(0, 10)
 
@@ -10,6 +10,7 @@ export default function SearchFormModal({ type, search, onClose, onSaved }) {
   const [form, setForm] = useState({
     name: search?.name || '',
     area: search?.area || '',
+    seniority: search?.seniority || '',
     solicitante: search?.solicitante || '',
     consultora: search?.consultora || '',
     modalidad: search?.modalidad || '',
@@ -33,6 +34,7 @@ export default function SearchFormModal({ type, search, onClose, onSaved }) {
     const datos = {
       name: form.name.trim(),
       area: form.area || null,
+      seniority: form.seniority || null,
       solicitante: form.solicitante.trim() || null,
       consultora: type === 'externa' ? (form.consultora.trim() || null) : null,
       modalidad: form.modalidad || null,
@@ -74,6 +76,13 @@ export default function SearchFormModal({ type, search, onClose, onSaved }) {
               </select>
             </div>
             <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Seniority</label>
+              <select value={form.seniority} onChange={set('seniority')} className={input}>
+                <option value="">—</option>
+                {SENIORITIES.map((s) => <option key={s} value={s}>{s}</option>)}
+              </select>
+            </div>
+            <div className="col-span-2">
               <label className="block text-sm font-medium text-gray-700 mb-1">Líder que la pidió</label>
               <input list="lideres-busqueda" maxLength={120} value={form.solicitante} onChange={set('solicitante')} className={input} />
               <datalist id="lideres-busqueda">{SOLICITANTES.map((s) => <option key={s} value={s} />)}</datalist>
