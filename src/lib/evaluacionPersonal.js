@@ -157,8 +157,15 @@ export async function bajarPdfEvaluacion(ev, competencias) {
   tabla('Objetivos', ['Objetivo', 'Peso', 'Fecha límite', 'Situación actual', 'Puntaje'],
     objetivosConTexto(l).map((o) => [o.objetivo, o.peso ? `${o.peso}%` : '—', fechaCorta(o.fecha), o.situacion || '', o.puntaje || '—']))
   if (l.comentarios) tabla(null, ['Comentarios del líder'], [[l.comentarios]])
-  tabla('Competencias', ['Competencia', 'Autoeval.', 'Líder', 'Observaciones del líder', 'Comentarios del colaborador'],
-    competencias.map((c) => [c.nombre, nota(a, c.id), nota(l, c.id), l.competencias?.[c.id]?.obs || '', a.competencias?.[c.id]?.obs || '']))
+  // Las columnas de la autoevaluación aparecen solo si el colaborador completó algo en ellas
+  const columnas = [
+    ['Competencia', (c) => c.nombre],
+    ['Líder', (c) => nota(l, c.id)],
+    ['Observaciones del líder', (c) => l.competencias?.[c.id]?.obs || ''],
+    competencias.some((c) => a.competencias?.[c.id]?.nota) && ['Autoevaluación', (c) => nota(a, c.id)],
+    competencias.some((c) => a.competencias?.[c.id]?.obs?.trim()) && ['Comentarios del colaborador (autoevaluación)', (c) => a.competencias?.[c.id]?.obs || ''],
+  ].filter(Boolean)
+  tabla('Competencias', columnas.map(([titulo]) => titulo), competencias.map((c) => columnas.map(([, valor]) => valor(c))))
   if (l.resumen) tabla(null, ['Resumen cualitativo'], [[l.resumen]])
   const plan = (l.plan || []).filter((p) => p.plan?.trim() || p.descripcion?.trim())
   if (plan.length) tabla('Plan de acción', ['Plan / formación', 'Descripción', 'Estado'], plan.map((p) => [p.plan || '', p.descripcion || '', p.estado || 'Pendiente']))
