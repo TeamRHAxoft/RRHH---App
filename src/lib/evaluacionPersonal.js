@@ -28,7 +28,7 @@ const numero = (v) => {
 const dosDecimales = (n) => Math.round((n + Number.EPSILON) * 100) / 100
 export const mostrar = (n) => (n == null ? '—' : n.toLocaleString('es-AR', { maximumFractionDigits: 2 }))
 
-const objetivosConTexto = (d) => (d?.objetivos || []).filter((o) => o.objetivo?.trim())
+export const objetivosConTexto = (d) => (d?.objetivos || []).filter((o) => o.objetivo?.trim())
 
 /** Separa una lista pegada (de Excel, Word o un mail): una por renglón, sin viñetas ni números, sin repetidas. */
 export function leerListaPegada(texto, existentes = []) {
@@ -82,10 +82,32 @@ export function calcular(datos, competencias) {
   }
 }
 
+export const TIPOS = [{ id: 'anual', nombre: 'Desempeño anual' }, { id: 'prueba', nombre: 'Período de prueba' }]
+export const esPrueba = (ev) => ev.tipo === 'prueba'
+export const nombreEvaluacion = (ev) => (esPrueba(ev) ? `Evaluación de Período de Prueba ${ev.year}` : `Evaluación de Desempeño ${ev.year}`)
+
+const normalizar = (t) => (t || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().split(/[\s,]+/).filter(Boolean).sort().join(' ')
+// Con legajo en las dos manda el legajo; si falta en alguna, el nombre (sin importar orden, tildes ni mayúsculas)
+const mismaPersona = (a, b) => (a.legajo?.trim() && b.legajo?.trim()
+  ? a.legajo.trim() === b.legajo.trim() : normalizar(a.colaborador) === normalizar(b.colaborador))
+// En un mismo año, la de período de prueba va antes que la anual
+const momento = (ev) => ev.year * 2 + (esPrueba(ev) ? 0 : 1)
+
+/** La evaluación inmediatamente anterior de la misma persona: la de desempeño o, si es la última, la de período de prueba. */
+export const buscarAnterior = (ev, todas) => todas
+  .filter((x) => x.id !== ev.id && mismaPersona(x, ev) && momento(x) < momento(ev))
+  .sort((a, b) => momento(b) - momento(a))[0] || null
+
+/** Lo que el colaborador puntuó sobre los objetivos de su evaluación anterior. */
+export const autoObjetivos = (auto) => Object.entries(auto?.objetivos || {})
+  .filter(([, x]) => x.nombre && ((x.puntaje !== '' && x.puntaje != null) || x.comentario?.trim())).map(([id, x]) => ({ id, ...x }))
+export const autoPlan = (auto) => Object.entries(auto?.plan || {})
+  .filter(([, x]) => x.nombre && x.comentario?.trim()).map(([id, x]) => ({ id, ...x }))
+
+/** La autoevaluación es opcional: no frena el avance. */
 export function estadoDe(ev) {
   if (ev.fecha_feedback) return { texto: 'Completa', clase: 'bg-green-100 text-green-700' }
-  if (ev.lider_lista && ev.auto_lista) return { texto: 'Falta el feedback', clase: 'bg-violet-100 text-violet-700' }
-  if (ev.lider_lista) return { texto: 'Falta autoevaluación', clase: 'bg-yellow-100 text-yellow-800' }
+  if (ev.lider_lista) return { texto: 'Falta el feedback', clase: 'bg-violet-100 text-violet-700' }
   if (ev.auto_lista) return { texto: 'Falta el líder', clase: 'bg-yellow-100 text-yellow-800' }
   return { texto: 'Pendiente', clase: 'bg-gray-100 text-gray-600' }
 }
@@ -107,7 +129,7 @@ export async function bajarPdfEvaluacion(ev, competencias) {
   doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(12)
   doc.text('TeamRH · Axoft Recursos Humanos', M, 27)
   doc.setTextColor(31, 163, 223); doc.setFontSize(18)
-  doc.text(`Evaluación de Desempeño ${ev.year}`, M, 76)
+  doc.text(nombreEvaluacion(ev), M, 76)
 
   let y = 90
   const tabla = (titulo, head, body, extra = {}) => {
@@ -130,8 +152,8 @@ export async function bajarPdfEvaluacion(ev, competencias) {
     ['Puesto', ev.puesto || '—', 'Área', ev.area || '—'],
     ['Legajo', ev.legajo || '—', 'Fecha de ingreso', fechaCorta(ev.fecha_ingreso)],
   ])
-  tabla('Objetivos', ['Objetivo', 'Peso', 'Fecha límite', 'Situación actual', 'Autoeval.', 'Líder'],
-    objetivosConTexto(l).map((o) => [o.objetivo, o.peso ? `${o.peso}%` : '—', fechaCorta(o.fecha), o.situacion || '', a.objetivos?.[o.id]?.puntaje || '—', o.puntaje || '—']))
+  tabla('Objetivos', ['Objetivo', 'Peso', 'Fecha límite', 'Situación actual', 'Puntaje'],
+    objetivosConTexto(l).map((o) => [o.objetivo, o.peso ? `${o.peso}%` : '—', fechaCorta(o.fecha), o.situacion || '', o.puntaje || '—']))
   if (l.comentarios) tabla(null, ['Comentarios del líder'], [[l.comentarios]])
   tabla('Competencias', ['Competencia', 'Autoeval.', 'Líder', 'Observaciones del líder', 'Comentarios del colaborador'],
     competencias.map((c) => [c.nombre, nota(a, c.id), nota(l, c.id), l.competencias?.[c.id]?.obs || '', a.competencias?.[c.id]?.obs || '']))
@@ -143,7 +165,9 @@ export async function bajarPdfEvaluacion(ev, competencias) {
   if (l.carrera_obs) tabla(null, ['Observaciones sobre el desarrollo'], [[l.carrera_obs]])
   tabla('Resultado final', ['Objetivos (80%)', 'Competencias (20%)', 'Ajuste actitudinal', 'Puntaje final', 'Resultado'],
     [[mostrar(r.notaObjetivos), mostrar(r.notaCompetencias), mostrar(r.ajuste), mostrar(r.final), r.resultado || 'Incompleta']])
-  const textos = [...objetivosConTexto(l).map((o) => [`Sobre el objetivo: ${o.objetivo}`, a.objetivos?.[o.id]?.comentario]), ['Logros del año', a.logros], ['Qué quiere mejorar', a.mejoras], ['Qué necesita del líder o de la empresa', a.necesita], ['Comentarios finales del colaborador', a.comentarios_finales]].filter(([, t]) => t?.trim())
+  const sobre = autoObjetivos(a)
+  if (sobre.length) tabla(`Autoevaluación${a.sobre ? ` sobre la ${a.sobre.nombre}` : ''}`, ['Objetivo anterior', 'Líder (anterior)', 'Autoeval.', 'Comentario'], sobre.map((o) => [o.nombre, o.anterior ?? '—', o.puntaje || '—', o.comentario || '']))
+  const textos = [...autoPlan(a).map((p) => [`Plan anterior: ${p.nombre}`, p.comentario]), ['Logros del año', a.logros], ['Qué quiere mejorar', a.mejoras], ['Qué necesita del líder o de la empresa', a.necesita], ['Comentarios finales del colaborador', a.comentarios_finales]].filter(([, t]) => t?.trim())
   if (textos.length) tabla('En palabras del colaborador', null, textos)
 
   if (y > H - 110) { doc.addPage(); y = 40 }
@@ -154,5 +178,5 @@ export async function bajarPdfEvaluacion(ev, competencias) {
     doc.line(x, y, x + 220, y); doc.text(t, x, y + 13)
   })
   doc.text(`Fecha de feedback: ${ev.fecha_feedback ? fechaCorta(ev.fecha_feedback) : '____ / ____ / ______'}`, M, y + 36)
-  doc.save(`Evaluacion_${ev.year}_${ev.colaborador.replace(/[^\p{L}\p{N}]+/gu, '_')}.pdf`)
+  doc.save(`Evaluacion_${esPrueba(ev) ? 'periodo_de_prueba_' : ''}${ev.year}_${ev.colaborador.replace(/[^\p{L}\p{N}]+/gu, '_')}.pdf`)
 }

@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { supabase } from '../../lib/supabase'
 import { Plus, Trash2, Pencil, X, ListChecks, ChevronRight } from 'lucide-react'
-import { calcular, competenciasDe, leerListaPegada, estadoDe, mostrar, RESULTADOS } from '../../lib/evaluacionPersonal'
+import { calcular, competenciasDe, leerListaPegada, TIPOS, esPrueba, estadoDe, mostrar, RESULTADOS } from '../../lib/evaluacionPersonal'
 import EvaluacionDetalle from './EvaluacionDetalle'
 
 const input = 'w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-400 bg-white'
@@ -22,7 +22,7 @@ function Modal({ titulo, onClose, children }) {
 
 function PersonaModal({ ev, year, areas, onClose, onSaved }) {
   const [form, setForm] = useState({
-    colaborador: ev?.colaborador || '', lider: ev?.lider || '', area: ev?.area || '', puesto: ev?.puesto || '',
+    tipo: ev?.tipo || 'anual', colaborador: ev?.colaborador || '', lider: ev?.lider || '', area: ev?.area || '', puesto: ev?.puesto || '',
     legajo: ev?.legajo || '', fecha_ingreso: ev?.fecha_ingreso || '', es_senior: !!ev?.es_senior,
   })
   const [error, setError] = useState('')
@@ -35,7 +35,7 @@ function PersonaModal({ ev, year, areas, onClose, onSaved }) {
     setGuardando(true)
     const limpio = (v) => v.trim() || null
     const datos = {
-      colaborador: form.colaborador.trim(), lider: limpio(form.lider), area: form.area || null, puesto: limpio(form.puesto),
+      tipo: form.tipo, colaborador: form.colaborador.trim(), lider: limpio(form.lider), area: form.area || null, puesto: limpio(form.puesto),
       legajo: limpio(form.legajo), fecha_ingreso: form.fecha_ingreso || null, es_senior: form.es_senior,
     }
     const { error: err } = ev
@@ -54,6 +54,11 @@ function PersonaModal({ ev, year, areas, onClose, onSaved }) {
   return (
     <Modal titulo={ev ? 'Datos del colaborador' : `Nueva evaluación ${year}`} onClose={onClose}>
       <form onSubmit={guardar} className="p-5 space-y-3">
+        <label className="block text-sm font-medium text-gray-700">Tipo de evaluación
+          <select value={form.tipo} onChange={set('tipo')} className={`${input} mt-1 font-normal`}>
+            {TIPOS.map((t) => <option key={t.id} value={t.id}>{t.nombre}</option>)}
+          </select>
+        </label>
         {campo('colaborador', 'Nombre y apellido *', { required: true, autoFocus: true })}
         {campo('lider', 'Superior directo (líder)')}
         <div className="grid grid-cols-2 gap-3">
@@ -178,7 +183,7 @@ export default function EvaluacionesPersonas({ year, areas }) {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3 flex-wrap">
-        <p className="text-sm text-ink-2">El líder y el colaborador completan cada uno su parte. El puntaje final lo calcula la app.</p>
+        <p className="text-sm text-ink-2">El líder completa la evaluación y el colaborador puede sumar su autoevaluación. El puntaje final lo calcula la app.</p>
         <div className="flex gap-2">
           <button onClick={() => setVerCompetencias(true)} className="flex items-center gap-1.5 border border-line bg-white hover:border-brand-300 text-gray-700 text-sm font-medium px-3 py-2 rounded-lg">
             <ListChecks className="w-4 h-4" />Competencias ({lista.length})
@@ -197,12 +202,12 @@ export default function EvaluacionesPersonas({ year, areas }) {
         <table className="w-full text-sm">
           <thead>
             <tr className="bg-blue-600 text-white text-xs text-left">
-              {['Colaborador', 'Área', 'Líder', 'Estado', 'Puntaje', ''].map((h, i) => <th key={i} className="px-3 py-2 font-semibold bg-blue-600 text-white">{h}</th>)}
+              {['Colaborador', 'Área', 'Líder', 'Autoevaluación', 'Estado', 'Puntaje', ''].map((h, i) => <th key={i} className="px-3 py-2 font-semibold bg-blue-600 text-white">{h}</th>)}
             </tr>
           </thead>
           <tbody>
-            {cargando ? <tr><td colSpan={6} className="text-center text-gray-400 py-8">Cargando...</td></tr>
-              : !filas.length ? <tr><td colSpan={6} className="text-center text-gray-400 py-8">Todavía no hay evaluaciones de {year}.</td></tr>
+            {cargando ? <tr><td colSpan={7} className="text-center text-gray-400 py-8">Cargando...</td></tr>
+              : !filas.length ? <tr><td colSpan={7} className="text-center text-gray-400 py-8">Todavía no hay evaluaciones de {year}.</td></tr>
               : filas.map((ev) => {
                 const r = calcular(ev.datos_lider, competenciasDe(lista, ev.datos_lider))
                 const est = estadoDe(ev)
@@ -210,10 +215,11 @@ export default function EvaluacionesPersonas({ year, areas }) {
                   <tr key={ev.id} className="border-b border-gray-100 hover:bg-gray-50">
                     <td className="px-3 py-2">
                       <button onClick={() => setAbierta(ev.id)} className="font-semibold text-ink hover:text-brand-600 text-left">{ev.colaborador}</button>
-                      {ev.puesto && <div className="text-xs text-ink-3">{ev.puesto}</div>}
+                      {(ev.puesto || esPrueba(ev)) && <div className="text-xs text-ink-3">{[esPrueba(ev) && 'Período de prueba', ev.puesto].filter(Boolean).join(' · ')}</div>}
                     </td>
                     <td className="px-3 py-2">{ev.area || '—'}</td>
                     <td className="px-3 py-2">{ev.lider || '—'}</td>
+                    <td className="px-3 py-2">{ev.auto_lista ? 'Sí' : <span className="text-ink-3">—</span>}</td>
                     <td className="px-3 py-2"><span className={`text-xs font-medium px-2 py-1 rounded-full whitespace-nowrap ${est.clase}`}>{est.texto}</span></td>
                     <td className="px-3 py-2 whitespace-nowrap">
                       {r.final == null ? '—' : <><b>{mostrar(r.final)}</b> <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${RESULTADOS[r.resultado]}`}>{r.resultado}</span></>}
