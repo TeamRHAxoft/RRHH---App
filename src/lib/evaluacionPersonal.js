@@ -48,6 +48,9 @@ export function competenciasDe(lista, ...datos) {
   return vistas
 }
 
+/** Reparte 100% en partes enteras: 3 objetivos → 34, 33, 33. */
+export const repartirPesos = (n) => Array.from({ length: n }, (_, i) => Math.floor(100 / n) + (i < 100 % n ? 1 : 0))
+
 /** 80% objetivos + 20% competencias ± ajuste actitudinal, siempre entre 0 y 5. Solo hay puntaje final cuando está todo cargado. */
 export function calcular(datos, competencias) {
   const objetivos = objetivosConTexto(datos)

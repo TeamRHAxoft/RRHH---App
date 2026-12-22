@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { ArrowLeft, Save, FileText, Plus, Trash2, UserCheck, User, Flag } from 'lucide-react'
-import { ESCALA, ESTADOS_PLAN, CARRERA, RESULTADOS, calcular, competenciasDe, estadoDe, mostrar, bajarPdfEvaluacion } from '../../lib/evaluacionPersonal'
+import { ESCALA, ESTADOS_PLAN, CARRERA, RESULTADOS, calcular, competenciasDe, repartirPesos, estadoDe, mostrar, bajarPdfEvaluacion } from '../../lib/evaluacionPersonal'
 
 const input = 'w-full border border-gray-300 rounded-lg px-2.5 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-400 bg-white'
 const nuevoId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`
@@ -62,34 +62,84 @@ function Competencias({ competencias, datos, cambiar, labelObs }) {
   ))
 }
 
+const Rotulo = ({ children }) => <span className="block h-5 text-xs font-medium text-ink-2">{children}</span>
+
+function Objetivos({ datos, cambiar, r }) {
+  const [idInicial] = useState(nuevoId)
+  // Siempre hay al menos uno en pantalla, listo para escribir
+  const objetivos = datos.objetivos?.length ? datos.objetivos : [{ id: idInicial }]
+  const poner = (id, k, v) => cambiar({ objetivos: objetivos.map((o) => (o.id === id ? { ...o, [k]: v } : o)) })
+  const sacar = (o) => {
+    if (!o.objetivo?.trim() || confirm('¿Sacar este objetivo?')) cambiar({ objetivos: objetivos.filter((x) => x.id !== o.id) })
+  }
+  const repartir = () => {
+    if (objetivos.some((o) => o.peso) && !confirm('¿Reemplazar los pesos cargados por partes iguales?')) return
+    const pesos = repartirPesos(objetivos.length)
+    cambiar({ objetivos: objetivos.map((o, i) => ({ ...o, peso: String(pesos[i]) })) })
+  }
+  const falta = Math.round((100 - r.pesoTotal) * 100) / 100
+  const color = falta === 0 ? '#22A06B' : falta < 0 ? '#E5484D' : '#F59E0B'
+  return (
+    <Caja titulo="1. Objetivos" nota="Escribí cada objetivo, cuánto pesa en el total y qué puntaje le das.">
+      {objetivos.map((o, i) => (
+        <div key={o.id} className="rounded-xl border border-line bg-gray-50/60 p-4 space-y-3">
+          <div className="flex items-start gap-3">
+            <span className="w-8 h-8 rounded-full bg-[#8B5CF6] text-white text-sm font-bold flex items-center justify-center shrink-0">{i + 1}</span>
+            <textarea rows={2} maxLength={1000} value={o.objetivo || ''} onChange={(e) => poner(o.id, 'objetivo', e.target.value)}
+              placeholder="¿Qué se tenía que lograr?" aria-label={`Objetivo ${i + 1}`} className={`${input} resize-y`} />
+            <button onClick={() => sacar(o)} aria-label={`Sacar objetivo ${i + 1}`} title="Sacar" className="p-1.5 text-gray-400 hover:text-red-500"><Trash2 className="w-4 h-4" /></button>
+          </div>
+          <div className="flex flex-wrap items-start gap-x-4 gap-y-3 sm:pl-11">
+            <label><Rotulo>Peso</Rotulo>
+              <span className="relative block w-24">
+                <input type="number" min="0" max="100" value={o.peso ?? ''} onChange={(e) => poner(o.id, 'peso', e.target.value)} aria-label={`Peso del objetivo ${i + 1}`} className={`${input} h-9 pr-7`} />
+                <span className="absolute right-2.5 top-2 text-sm text-ink-3 pointer-events-none">%</span>
+              </span>
+            </label>
+            <label><Rotulo>Fecha límite</Rotulo>
+              <input type="date" value={o.fecha || ''} onChange={(e) => poner(o.id, 'fecha', e.target.value)} className={`${input} h-9 !w-40`} />
+            </label>
+            <label className="flex-1 min-w-52"><Rotulo>Situación actual</Rotulo>
+              <input value={o.situacion || ''} maxLength={1000} onChange={(e) => poner(o.id, 'situacion', e.target.value)} placeholder="Ej: terminado, falta la última etapa" className={`${input} h-9`} />
+            </label>
+            <div><Rotulo>Puntaje</Rotulo>
+              <Nota desde={0} label={`Puntaje del objetivo ${i + 1}`} value={o.puntaje} onChange={(v) => poner(o.id, 'puntaje', v)} />
+              <span className="block text-[11px] text-ink-3 mt-1">1 baja · 3 media · 5 alta</span>
+            </div>
+          </div>
+        </div>
+      ))}
+
+      <button onClick={() => cambiar({ objetivos: [...objetivos, { id: nuevoId() }] })}
+        className="w-full flex items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-line hover:border-[#8B5CF6] py-2.5 text-sm font-semibold text-[#6D28D9]">
+        <Plus className="w-4 h-4" />Agregar otro objetivo
+      </button>
+
+      <div className="rounded-xl border border-line p-3 space-y-2">
+        <div className="flex items-center justify-between gap-3 flex-wrap text-sm">
+          <span className="font-semibold text-ink">
+            Peso total: {mostrar(r.pesoTotal)}%{' '}
+            <span className="font-medium" style={{ color: falta === 0 ? '#15803D' : falta < 0 ? '#B91C1C' : '#B45309' }}>
+              {falta === 0 ? '✓ Completo' : falta > 0 ? `Falta repartir ${mostrar(falta)}%` : `Te pasaste por ${mostrar(-falta)}%`}
+            </span>
+          </span>
+          <button onClick={repartir} className="text-sm font-medium text-brand-600 hover:text-brand-700">Repartir en partes iguales</button>
+        </div>
+        <div className="h-2 rounded-full bg-gray-100 overflow-hidden"><div className="h-full rounded-full transition-all" style={{ width: `${Math.min(100, Math.max(0, r.pesoTotal))}%`, background: color }} /></div>
+        {r.notaObjetivos != null && <p className="text-sm text-ink-2">Nota de los objetivos: <b className="text-ink">{mostrar(r.notaObjetivos)}</b> de 5</p>}
+      </div>
+      <Area label="Comentarios del líder (opcional)" value={datos.comentarios} onChange={(v) => cambiar({ comentarios: v })} />
+    </Caja>
+  )
+}
+
 function ParteLider({ ev, datos, cambiar, competencias, r }) {
-  const objetivos = datos.objetivos || []
   const plan = datos.plan || []
   const enLista = (clave, lista, id, k, v) => cambiar({ [clave]: lista.map((x) => (x.id === id ? { ...x, [k]: v } : x)) })
   const carrera = (id, k, v) => cambiar({ carrera: { ...datos.carrera, [id]: { ...datos.carrera?.[id], [k]: v } } })
   return (
     <>
-      <Caja titulo="1. Objetivos" nota="Cada objetivo tiene un peso; entre todos tienen que sumar 100%. Puntaje de 0 a 5.">
-        {objetivos.map((o, i) => (
-          <div key={o.id} className="border-t border-gray-100 pt-3 space-y-2">
-            <div className="flex gap-2">
-              <input value={o.objetivo || ''} maxLength={1000} onChange={(e) => enLista('objetivos', objetivos, o.id, 'objetivo', e.target.value)} placeholder={`Objetivo ${i + 1}`} aria-label={`Objetivo ${i + 1}`} className={input} />
-              <button onClick={() => { if (!o.objetivo?.trim() || confirm('¿Sacar este objetivo?')) cambiar({ objetivos: objetivos.filter((x) => x.id !== o.id) }) }} aria-label={`Sacar objetivo ${i + 1}`} className="text-gray-300 hover:text-red-500"><Trash2 className="w-4 h-4" /></button>
-            </div>
-            <div className="flex gap-3 flex-wrap items-end">
-              <label className="text-xs text-ink-2">Peso %<input type="number" min="0" max="100" value={o.peso ?? ''} onChange={(e) => enLista('objetivos', objetivos, o.id, 'peso', e.target.value)} className={`${input} !w-20 block`} /></label>
-              <label className="text-xs text-ink-2">Fecha límite<input type="date" value={o.fecha || ''} onChange={(e) => enLista('objetivos', objetivos, o.id, 'fecha', e.target.value)} className={`${input} !w-40 block`} /></label>
-              <label className="text-xs text-ink-2 flex-1 min-w-48">Situación actual<input value={o.situacion || ''} maxLength={1000} onChange={(e) => enLista('objetivos', objetivos, o.id, 'situacion', e.target.value)} className={`${input} block`} /></label>
-              <div className="text-xs text-ink-2">Puntaje<Nota desde={0} label={`Puntaje del objetivo ${i + 1}`} value={o.puntaje} onChange={(v) => enLista('objetivos', objetivos, o.id, 'puntaje', v)} /></div>
-            </div>
-          </div>
-        ))}
-        <div className="flex items-center justify-between">
-          <button onClick={() => cambiar({ objetivos: [...objetivos, { id: nuevoId() }] })} className="flex items-center gap-1 text-sm font-medium text-brand-600 hover:text-brand-700"><Plus className="w-4 h-4" />Agregar objetivo</button>
-          <span className={`text-sm font-semibold ${r.pesoTotal === 100 ? 'text-green-700' : 'text-orange-700'}`}>Pesos: {mostrar(r.pesoTotal)}%</span>
-        </div>
-        <Area label="Comentarios del líder" value={datos.comentarios} onChange={(v) => cambiar({ comentarios: v })} />
-      </Caja>
+      <Objetivos datos={datos} cambiar={cambiar} r={r} />
 
       <Caja titulo="2. Competencias" nota="Justificá cada nota en las observaciones.">
         <Escala />
