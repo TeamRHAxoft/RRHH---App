@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import { supabase } from '../../lib/supabase'
-import { Plus, Trash2, Pencil, X, ListChecks, ChevronRight } from 'lucide-react'
+import { Plus, Trash2, Pencil, X, ListChecks, ClipboardCheck, Eye } from 'lucide-react'
 import { calcular, competenciasDe, leerListaPegada, TIPOS, esPrueba, estadoDe, mostrar, RESULTADOS } from '../../lib/evaluacionPersonal'
 import EvaluacionDetalle from './EvaluacionDetalle'
 
@@ -214,7 +214,7 @@ export default function EvaluacionesPersonas({ year, areas }) {
                 return (
                   <tr key={ev.id} className="border-b border-gray-100 hover:bg-gray-50">
                     <td className="px-3 py-2">
-                      <button onClick={() => setAbierta(ev.id)} className="font-semibold text-ink hover:text-brand-600 text-left">{ev.colaborador}</button>
+                      <span className="font-semibold text-ink">{ev.colaborador}</span>
                       {(ev.puesto || esPrueba(ev)) && <div className="text-xs text-ink-3">{[esPrueba(ev) && 'Período de prueba', ev.puesto].filter(Boolean).join(' · ')}</div>}
                     </td>
                     <td className="px-3 py-2">{ev.area || '—'}</td>
@@ -225,10 +225,13 @@ export default function EvaluacionesPersonas({ year, areas }) {
                       {r.final == null ? '—' : <><b>{mostrar(r.final)}</b> <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${RESULTADOS[r.resultado]}`}>{r.resultado}</span></>}
                     </td>
                     <td className="px-3 py-2">
-                      <div className="flex justify-end gap-2 text-gray-400">
+                      <div className="flex items-center justify-end gap-3 text-gray-400">
+                        <button onClick={() => setAbierta(ev.id)} aria-label={`${est.texto === 'Completa' ? 'Ver' : 'Completar'} evaluación de ${ev.colaborador}`}
+                          className={`flex items-center gap-1.5 whitespace-nowrap text-sm font-semibold px-3 py-1.5 rounded-lg border border-[#8B5CF6] ${est.texto === 'Completa' ? 'bg-white text-[#6D28D9] hover:bg-[#8B5CF6]/10' : 'bg-[#8B5CF6] text-white hover:bg-[#7C3AED]'}`}>
+                          {est.texto === 'Completa' ? <><Eye className="w-4 h-4" />Ver evaluación</> : <><ClipboardCheck className="w-4 h-4" />Completar evaluación</>}
+                        </button>
                         <button onClick={() => setEditar(ev)} aria-label={`Editar datos de ${ev.colaborador}`} className="hover:text-brand-600"><Pencil className="w-4 h-4" /></button>
                         <button onClick={() => borrar(ev)} aria-label={`Eliminar evaluación de ${ev.colaborador}`} className="hover:text-red-500"><Trash2 className="w-4 h-4" /></button>
-                        <button onClick={() => setAbierta(ev.id)} aria-label={`Abrir evaluación de ${ev.colaborador}`} className="hover:text-brand-600"><ChevronRight className="w-5 h-5" /></button>
                       </div>
                     </td>
                   </tr>
