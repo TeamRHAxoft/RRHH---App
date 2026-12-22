@@ -1,7 +1,8 @@
 import { useState, useEffect, Fragment } from 'react'
 import { supabase } from '../../lib/supabase'
-import { Plus, Trash2, MessageSquare, Table2, BarChart3 } from 'lucide-react'
+import { Plus, Trash2, MessageSquare, Table2, BarChart3, ClipboardCheck } from 'lucide-react'
 import DesempenoReporte from './DesempenoReporte'
+import EvaluacionesPersonas from './EvaluacionesPersonas'
 import ComentariosEquipo from './ComentariosEquipo'
 import ExportButtons from '../common/ExportButtons'
 import { DESEMPENO_COLUMNS, asColumns } from '../../lib/columns'
@@ -490,7 +491,7 @@ export default function DesempenoView() {
       </div>
 
       <div className="flex gap-2">
-        {[['seguimiento', 'Seguimiento', Table2], ['reporte', 'Reporte', BarChart3]].map(([id, label, Icono]) => (
+        {[['seguimiento', 'Seguimiento', Table2], ['personas', 'Evaluaciones', ClipboardCheck], ['reporte', 'Reporte', BarChart3]].map(([id, label, Icono]) => (
           <button key={id} onClick={() => setVista(id)}
             className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold transition-colors ${
               vista === id ? 'bg-[#8B5CF6] text-white' : 'bg-[#8B5CF6]/10 text-[#6D28D9] hover:bg-[#8B5CF6]/20'
@@ -500,7 +501,7 @@ export default function DesempenoView() {
         ))}
       </div>
 
-      {vista === 'reporte' ? <DesempenoReporte year={year} areas={AREAS} /> : (<>
+      {vista === 'reporte' ? <DesempenoReporte year={year} areas={AREAS} /> : vista === 'personas' ? <EvaluacionesPersonas key={year} year={year} areas={AREAS} /> : (<>
       <div className="flex gap-2 flex-wrap border-b border-line pb-3">
         {AREAS.map((a) => (
           <button

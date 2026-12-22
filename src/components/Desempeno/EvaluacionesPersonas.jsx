@@ -1,0 +1,216 @@
+import { useState, useEffect, useCallback } from 'react'
+import { supabase } from '../../lib/supabase'
+import { Plus, Trash2, Pencil, X, ListChecks, ChevronRight } from 'lucide-react'
+import { calcular, competenciasDe, estadoDe, mostrar, RESULTADOS } from '../../lib/evaluacionPersonal'
+import EvaluacionDetalle from './EvaluacionDetalle'
+
+const input = 'w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-400 bg-white'
+
+function Modal({ titulo, onClose, children }) {
+  return (
+    <div className="fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center z-50 p-4">
+      <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
+        <div className="flex items-center justify-between p-5 border-b">
+          <h3 className="font-semibold text-gray-800">{titulo}</h3>
+          <button onClick={onClose} aria-label="Cerrar" className="text-gray-400 hover:text-gray-600"><X className="w-5 h-5" /></button>
+        </div>
+        {children}
+      </div>
+    </div>
+  )
+}
+
+function PersonaModal({ ev, year, areas, onClose, onSaved }) {
+  const [form, setForm] = useState({
+    colaborador: ev?.colaborador || '', lider: ev?.lider || '', area: ev?.area || '', puesto: ev?.puesto || '',
+    legajo: ev?.legajo || '', fecha_ingreso: ev?.fecha_ingreso || '', es_senior: !!ev?.es_senior,
+  })
+  const [error, setError] = useState('')
+  const [guardando, setGuardando] = useState(false)
+  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }))
+
+  const guardar = async (e) => {
+    e.preventDefault()
+    if (!form.colaborador.trim()) { setError('Falta el nombre del colaborador.'); return }
+    setGuardando(true)
+    const limpio = (v) => v.trim() || null
+    const datos = {
+      colaborador: form.colaborador.trim(), lider: limpio(form.lider), area: form.area || null, puesto: limpio(form.puesto),
+      legajo: limpio(form.legajo), fecha_ingreso: form.fecha_ingreso || null, es_senior: form.es_senior,
+    }
+    const { error: err } = ev
+      ? await supabase.from('evaluaciones_personales').update({ ...datos, updated_at: new Date().toISOString() }).eq('id', ev.id)
+      : await supabase.from('evaluaciones_personales').insert([{ ...datos, year }])
+    setGuardando(false)
+    if (err) { setError(err.message); return }
+    onSaved(); onClose()
+  }
+
+  const campo = (k, label, extra = {}) => (
+    <label className="block text-sm font-medium text-gray-700">{label}
+      <input value={form[k]} onChange={set(k)} maxLength={200} className={`${input} mt-1 font-normal`} {...extra} />
+    </label>
+  )
+  return (
+    <Modal titulo={ev ? 'Datos del colaborador' : `Nueva evaluación ${year}`} onClose={onClose}>
+      <form onSubmit={guardar} className="p-5 space-y-3">
+        {campo('colaborador', 'Nombre y apellido *', { required: true, autoFocus: true })}
+        {campo('lider', 'Superior directo (líder)')}
+        <div className="grid grid-cols-2 gap-3">
+          <label className="block text-sm font-medium text-gray-700">Área
+            <select value={form.area} onChange={set('area')} className={`${input} mt-1 font-normal`}>
+              <option value="">—</option>
+              {areas.map((a) => <option key={a} value={a}>{a}</option>)}
+            </select>
+          </label>
+          {campo('puesto', 'Puesto')}
+          {campo('legajo', 'Legajo')}
+          {campo('fecha_ingreso', 'Fecha de ingreso', { type: 'date' })}
+        </div>
+        <label className="flex items-center gap-2 text-sm text-gray-700">
+          <input type="checkbox" checked={form.es_senior} onChange={(e) => setForm((f) => ({ ...f, es_senior: e.target.checked }))} />
+          Es Sr (habilita crecimiento vertical y especialización técnica)
+        </label>
+        {error && <p className="text-red-500 text-xs">{error}</p>}
+        <div className="flex gap-3 pt-2">
+          <button type="button" onClick={onClose} className="flex-1 border border-gray-300 text-gray-700 rounded-lg py-2 text-sm hover:bg-gray-50">Cancelar</button>
+          <button disabled={guardando} className="flex-1 bg-brand-600 hover:bg-brand-700 text-white rounded-lg py-2 text-sm font-medium disabled:opacity-50">{guardando ? 'Guardando...' : 'Guardar'}</button>
+        </div>
+      </form>
+    </Modal>
+  )
+}
+
+function CompetenciasModal({ lista, onClose, onSaved }) {
+  const [nueva, setNueva] = useState('')
+  const [error, setError] = useState('')
+  const correr = async (consulta) => {
+    const { error: err } = await consulta
+    setError(err ? err.message : '')
+    if (!err) onSaved()
+    return !err
+  }
+  const agregar = async (e) => {
+    e.preventDefault()
+    if (!nueva.trim()) return
+    const orden = Math.max(0, ...lista.map((c) => c.orden)) + 1
+    if (await correr(supabase.from('evaluacion_competencias').insert([{ nombre: nueva.trim(), orden }]))) setNueva('')
+  }
+  const renombrar = (c, nombre) => {
+    if (nombre.trim() && nombre.trim() !== c.nombre) correr(supabase.from('evaluacion_competencias').update({ nombre: nombre.trim() }).eq('id', c.id))
+  }
+  const borrar = (c) => {
+    if (confirm(`¿Sacar "${c.nombre}" de la lista? Las evaluaciones que ya tienen nota la conservan.`)) correr(supabase.from('evaluacion_competencias').delete().eq('id', c.id))
+  }
+  return (
+    <Modal titulo="Competencias a evaluar" onClose={onClose}>
+      <div className="p-5 space-y-3">
+        <p className="text-sm text-ink-2">Son las mismas para todas las evaluaciones. El líder y el colaborador puntúan cada una del 1 al 5.</p>
+        {lista.map((c) => (
+          <div key={c.id} className="flex gap-2">
+            <input defaultValue={c.nombre} maxLength={200} aria-label="Competencia" onBlur={(e) => renombrar(c, e.target.value)} className={input} />
+            <button onClick={() => borrar(c)} aria-label={`Sacar ${c.nombre}`} className="text-gray-300 hover:text-red-500 px-2"><Trash2 className="w-4 h-4" /></button>
+          </div>
+        ))}
+        <form onSubmit={agregar} className="flex gap-2">
+          <input value={nueva} maxLength={200} onChange={(e) => setNueva(e.target.value)} placeholder="Agregar competencia" className={input} />
+          <button className="bg-brand-600 hover:bg-brand-700 text-white rounded-lg px-4 text-sm font-medium">Agregar</button>
+        </form>
+        {error && <p className="text-red-500 text-xs">{error}</p>}
+      </div>
+    </Modal>
+  )
+}
+
+export default function EvaluacionesPersonas({ year, areas }) {
+  const [filas, setFilas] = useState([])
+  const [lista, setLista] = useState([])
+  const [cargando, setCargando] = useState(true)
+  const [error, setError] = useState('')
+  const [abierta, setAbierta] = useState(null)
+  const [editar, setEditar] = useState(null) // null | 'nueva' | evaluación
+  const [verCompetencias, setVerCompetencias] = useState(false)
+
+  const cargar = useCallback(async () => {
+    const [e, c] = await Promise.all([
+      supabase.from('evaluaciones_personales').select('*').eq('year', year).order('colaborador'),
+      supabase.from('evaluacion_competencias').select('*').order('orden'),
+    ])
+    const err = e.error || c.error
+    setError(err ? `No se pudieron cargar las evaluaciones: ${err.message}` : '')
+    setFilas(e.data || []); setLista(c.data || []); setCargando(false)
+  }, [year])
+  useEffect(() => { const t = setTimeout(cargar, 0); return () => clearTimeout(t) }, [cargar])
+
+  const borrar = async (ev) => {
+    if (!confirm(`¿Eliminar la evaluación ${ev.year} de ${ev.colaborador}? No se puede deshacer.`)) return
+    const { error: err } = await supabase.from('evaluaciones_personales').delete().eq('id', ev.id)
+    if (err) setError(err.message)
+    else cargar()
+  }
+
+  const actual = filas.find((f) => f.id === abierta)
+  if (actual) return <EvaluacionDetalle key={actual.id} ev={actual} lista={lista} onVolver={() => setAbierta(null)} onGuardado={cargar} />
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <p className="text-sm text-ink-2">El líder y el colaborador completan cada uno su parte. El puntaje final lo calcula la app.</p>
+        <div className="flex gap-2">
+          <button onClick={() => setVerCompetencias(true)} className="flex items-center gap-1.5 border border-line bg-white hover:border-brand-300 text-gray-700 text-sm font-medium px-3 py-2 rounded-lg">
+            <ListChecks className="w-4 h-4" />Competencias ({lista.length})
+          </button>
+          <button onClick={() => setEditar('nueva')} className="flex items-center gap-1.5 bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium px-3 py-2 rounded-lg">
+            <Plus className="w-4 h-4" />Nueva evaluación
+          </button>
+        </div>
+      </div>
+      {error && <p className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">{error}</p>}
+      {!cargando && !error && !lista.length && (
+        <p className="text-sm text-yellow-800 bg-yellow-50 rounded-lg px-3 py-2">Falta cargar las competencias: tocá «Competencias» y agregá las que evalúan. Sin ellas no hay puntaje final.</p>
+      )}
+
+      <div className="bg-white rounded-xl border border-line overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="bg-blue-600 text-white text-xs text-left">
+              {['Colaborador', 'Área', 'Líder', 'Estado', 'Puntaje', ''].map((h, i) => <th key={i} className="px-3 py-2 font-semibold">{h}</th>)}
+            </tr>
+          </thead>
+          <tbody>
+            {cargando ? <tr><td colSpan={6} className="text-center text-gray-400 py-8">Cargando...</td></tr>
+              : !filas.length ? <tr><td colSpan={6} className="text-center text-gray-400 py-8">Todavía no hay evaluaciones de {year}.</td></tr>
+              : filas.map((ev) => {
+                const r = calcular(ev.datos_lider, competenciasDe(lista, ev.datos_lider))
+                const est = estadoDe(ev)
+                return (
+                  <tr key={ev.id} className="border-b border-gray-100 hover:bg-gray-50">
+                    <td className="px-3 py-2">
+                      <button onClick={() => setAbierta(ev.id)} className="font-semibold text-ink hover:text-brand-600 text-left">{ev.colaborador}</button>
+                      {ev.puesto && <div className="text-xs text-ink-3">{ev.puesto}</div>}
+                    </td>
+                    <td className="px-3 py-2">{ev.area || '—'}</td>
+                    <td className="px-3 py-2">{ev.lider || '—'}</td>
+                    <td className="px-3 py-2"><span className={`text-xs font-medium px-2 py-1 rounded-full whitespace-nowrap ${est.clase}`}>{est.texto}</span></td>
+                    <td className="px-3 py-2 whitespace-nowrap">
+                      {r.final == null ? '—' : <><b>{mostrar(r.final)}</b> <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${RESULTADOS[r.resultado]}`}>{r.resultado}</span></>}
+                    </td>
+                    <td className="px-3 py-2">
+                      <div className="flex justify-end gap-2 text-gray-400">
+                        <button onClick={() => setEditar(ev)} aria-label={`Editar datos de ${ev.colaborador}`} className="hover:text-brand-600"><Pencil className="w-4 h-4" /></button>
+                        <button onClick={() => borrar(ev)} aria-label={`Eliminar evaluación de ${ev.colaborador}`} className="hover:text-red-500"><Trash2 className="w-4 h-4" /></button>
+                        <button onClick={() => setAbierta(ev.id)} aria-label={`Abrir evaluación de ${ev.colaborador}`} className="hover:text-brand-600"><ChevronRight className="w-5 h-5" /></button>
+                      </div>
+                    </td>
+                  </tr>
+                )
+              })}
+          </tbody>
+        </table>
+      </div>
+
+      {editar && <PersonaModal ev={editar === 'nueva' ? null : editar} year={year} areas={areas} onClose={() => setEditar(null)} onSaved={cargar} />}
+      {verCompetencias && <CompetenciasModal lista={lista} onClose={() => setVerCompetencias(false)} onSaved={cargar} />}
+    </div>
+  )
+}

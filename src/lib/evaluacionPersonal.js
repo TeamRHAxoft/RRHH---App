@@ -1,0 +1,146 @@
+// Evaluación de desempeño por persona (Formulario F-XX): cálculo del puntaje, estados y PDF.
+
+export const ESCALA = [
+  { nota: 1, titulo: 'Baja', detalle: 'No presenta las condiciones mínimas requeridas para el puesto' },
+  { nota: 2, titulo: '', detalle: 'Desempeño por debajo de la media esperable' },
+  { nota: 3, titulo: 'Media', detalle: 'Alcanza el nivel requerido para el puesto' },
+  { nota: 4, titulo: '', detalle: 'Por encima de la media esperable' },
+  { nota: 5, titulo: 'Alta', detalle: 'Condiciones para desempeñarse en un nivel superior' },
+]
+export const ESTADOS_PLAN = ['Pendiente', 'En progreso', 'Completado', 'Cancelado']
+export const CARRERA = [
+  { id: 'vertical', nombre: 'Crecimiento vertical (liderazgo)', soloSr: true },
+  { id: 'tecnica', nombre: 'Especialización técnica', soloSr: true },
+  { id: 'rotacion', nombre: 'Rotación entre áreas / sectores' },
+  { id: 'otro', nombre: 'Otro' },
+]
+export const RESULTADOS = {
+  BAJO: 'bg-red-100 text-red-700',
+  MEDIA: 'bg-yellow-100 text-yellow-800',
+  ALTA: 'bg-green-100 text-green-700',
+}
+
+const numero = (v) => {
+  if (v === '' || v == null) return null
+  const n = Number(String(v).replace(',', '.'))
+  return Number.isFinite(n) ? n : null
+}
+const dosDecimales = (n) => Math.round((n + Number.EPSILON) * 100) / 100
+export const mostrar = (n) => (n == null ? '—' : n.toLocaleString('es-AR', { maximumFractionDigits: 2 }))
+
+const objetivosConTexto = (d) => (d?.objetivos || []).filter((o) => o.objetivo?.trim())
+
+/** Junta la lista general de competencias con las notas guardadas (y conserva las que ya no están en la lista pero tienen nota). */
+export function competenciasDe(lista, ...datos) {
+  const vistas = lista.map(({ id, nombre }) => ({ id, nombre }))
+  datos.forEach((d) => Object.entries(d?.competencias || {}).forEach(([id, c]) => {
+    if (c.nota && !vistas.some((v) => v.id === id)) vistas.push({ id, nombre: c.nombre || 'Competencia' })
+  }))
+  return vistas
+}
+
+/** 80% objetivos + 20% competencias ± ajuste actitudinal, siempre entre 0 y 5. Solo hay puntaje final cuando está todo cargado. */
+export function calcular(datos, competencias) {
+  const objetivos = objetivosConTexto(datos)
+  const pesoTotal = dosDecimales(objetivos.reduce((s, o) => s + (numero(o.peso) || 0), 0))
+  const faltanPuntajes = objetivos.some((o) => numero(o.puntaje) == null)
+  const notaObjetivos = objetivos.length && !faltanPuntajes && pesoTotal === 100
+    ? objetivos.reduce((s, o) => s + (numero(o.peso) * numero(o.puntaje)) / 100, 0) : null
+
+  const notas = competencias.map((c) => numero(datos?.competencias?.[c.id]?.nota))
+  const notaCompetencias = notas.length && notas.every((n) => n != null)
+    ? notas.reduce((s, n) => s + n, 0) / notas.length : null
+
+  const ajuste = Math.max(-0.5, Math.min(0.5, numero(datos?.ajuste) || 0))
+  const final = notaObjetivos != null && notaCompetencias != null
+    ? dosDecimales(Math.max(0, Math.min(5, notaObjetivos * 0.8 + notaCompetencias * 0.2 + ajuste))) : null
+
+  const faltantes = []
+  if (!objetivos.length) faltantes.push('cargar los objetivos')
+  else {
+    if (pesoTotal !== 100) faltantes.push(`que los pesos sumen 100% (hoy suman ${mostrar(pesoTotal)}%)`)
+    if (faltanPuntajes) faltantes.push('el puntaje de todos los objetivos')
+  }
+  if (!competencias.length) faltantes.push('la lista de competencias')
+  else if (notaCompetencias == null) faltantes.push('la nota de todas las competencias')
+
+  return {
+    pesoTotal, notaObjetivos, notaCompetencias, ajuste, final, faltantes,
+    resultado: final == null ? null : final <= 2 ? 'BAJO' : final <= 4 ? 'MEDIA' : 'ALTA',
+  }
+}
+
+export function estadoDe(ev) {
+  if (ev.fecha_feedback) return { texto: 'Completa', clase: 'bg-green-100 text-green-700' }
+  if (ev.lider_lista && ev.auto_lista) return { texto: 'Falta el feedback', clase: 'bg-violet-100 text-violet-700' }
+  if (ev.lider_lista) return { texto: 'Falta autoevaluación', clase: 'bg-yellow-100 text-yellow-800' }
+  if (ev.auto_lista) return { texto: 'Falta el líder', clase: 'bg-yellow-100 text-yellow-800' }
+  return { texto: 'Pendiente', clase: 'bg-gray-100 text-gray-600' }
+}
+
+export const fechaCorta = (f) => (f ? f.slice(0, 10).split('-').reverse().join('/') : '—')
+
+/** PDF de la evaluación completa, con lugar para las firmas. */
+export async function bajarPdfEvaluacion(ev, competencias) {
+  const [{ jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')])
+  const doc = new jsPDF({ unit: 'pt', format: 'a4' })
+  const W = doc.internal.pageSize.getWidth()
+  const H = doc.internal.pageSize.getHeight()
+  const M = 40
+  const l = ev.datos_lider || {}
+  const a = ev.datos_auto || {}
+  const r = calcular(l, competencias)
+
+  doc.setFillColor(0, 0, 0); doc.rect(0, 0, W, 44, 'F')
+  doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(12)
+  doc.text('TeamRH · Axoft Recursos Humanos', M, 27)
+  doc.setTextColor(31, 163, 223); doc.setFontSize(18)
+  doc.text(`Evaluación de Desempeño ${ev.year}`, M, 76)
+
+  let y = 90
+  const tabla = (titulo, head, body, extra = {}) => {
+    if (y > H - 110) { doc.addPage(); y = 40 }
+    if (titulo) {
+      doc.setTextColor(26, 39, 51); doc.setFont('helvetica', 'bold'); doc.setFontSize(12)
+      doc.text(titulo, M, y + 14); y += 20
+    }
+    autoTable(doc, {
+      startY: y, margin: { left: M, right: M }, head: head ? [head] : undefined, body,
+      styles: { fontSize: 8.5, cellPadding: 4, textColor: [26, 39, 51], lineColor: [212, 226, 239], lineWidth: 0.5 },
+      headStyles: { fillColor: [31, 163, 223], textColor: 255 }, theme: 'grid', ...extra,
+    })
+    y = doc.lastAutoTable.finalY + 12
+  }
+  const nota = (d, id) => d.competencias?.[id]?.nota || '—'
+
+  tabla(null, null, [
+    ['Colaborador', ev.colaborador, 'Superior directo', ev.lider || '—'],
+    ['Puesto', ev.puesto || '—', 'Área', ev.area || '—'],
+    ['Legajo', ev.legajo || '—', 'Fecha de ingreso', fechaCorta(ev.fecha_ingreso)],
+  ])
+  tabla('Objetivos', ['Objetivo', 'Peso', 'Fecha límite', 'Situación actual', 'Autoeval.', 'Líder'],
+    objetivosConTexto(l).map((o) => [o.objetivo, o.peso ? `${o.peso}%` : '—', fechaCorta(o.fecha), o.situacion || '', a.objetivos?.[o.id]?.puntaje || '—', o.puntaje || '—']))
+  if (l.comentarios) tabla(null, ['Comentarios del líder'], [[l.comentarios]])
+  tabla('Competencias', ['Competencia', 'Autoeval.', 'Líder', 'Observaciones del líder', 'Comentarios del colaborador'],
+    competencias.map((c) => [c.nombre, nota(a, c.id), nota(l, c.id), l.competencias?.[c.id]?.obs || '', a.competencias?.[c.id]?.obs || '']))
+  if (l.resumen) tabla(null, ['Resumen cualitativo'], [[l.resumen]])
+  const plan = (l.plan || []).filter((p) => p.plan?.trim() || p.descripcion?.trim())
+  if (plan.length) tabla('Plan de acción', ['Plan / formación', 'Descripción', 'Estado'], plan.map((p) => [p.plan || '', p.descripcion || '', p.estado || 'Pendiente']))
+  const carrera = CARRERA.filter((c) => l.carrera?.[c.id]?.marca && (!c.soloSr || ev.es_senior))
+  if (carrera.length) tabla('Desarrollo de carrera', ['Interés', 'Conocimientos / experiencias', 'Próximos pasos'], carrera.map((c) => [c.nombre, l.carrera[c.id].conocimientos || '', l.carrera[c.id].pasos || '']))
+  if (l.carrera_obs) tabla(null, ['Observaciones sobre el desarrollo'], [[l.carrera_obs]])
+  tabla('Resultado final', ['Objetivos (80%)', 'Competencias (20%)', 'Ajuste actitudinal', 'Puntaje final', 'Resultado'],
+    [[mostrar(r.notaObjetivos), mostrar(r.notaCompetencias), mostrar(r.ajuste), mostrar(r.final), r.resultado || 'Incompleta']])
+  const textos = [['Logros del año', a.logros], ['Qué quiere mejorar', a.mejoras], ['Qué necesita del líder o de la empresa', a.necesita], ['Comentarios finales del colaborador', a.comentarios_finales]].filter(([, t]) => t?.trim())
+  if (textos.length) tabla('En palabras del colaborador', null, textos)
+
+  if (y > H - 110) { doc.addPage(); y = 40 }
+  y += 50
+  doc.setDrawColor(100, 116, 130); doc.setTextColor(26, 39, 51); doc.setFont('helvetica', 'normal'); doc.setFontSize(9)
+  ;['Firma y aclaración del líder', 'Firma y aclaración del colaborador'].forEach((t, i) => {
+    const x = M + i * 270
+    doc.line(x, y, x + 220, y); doc.text(t, x, y + 13)
+  })
+  doc.text(`Fecha de feedback: ${ev.fecha_feedback ? fechaCorta(ev.fecha_feedback) : '____ / ____ / ______'}`, M, y + 36)
+  doc.save(`Evaluacion_${ev.year}_${ev.colaborador.replace(/[^\p{L}\p{N}]+/gu, '_')}.pdf`)
+}

@@ -1,0 +1,285 @@
+import { useState } from 'react'
+import { supabase } from '../../lib/supabase'
+import { ArrowLeft, Save, FileText, Plus, Trash2, UserCheck, User, Flag } from 'lucide-react'
+import { ESCALA, ESTADOS_PLAN, CARRERA, RESULTADOS, calcular, competenciasDe, estadoDe, mostrar, bajarPdfEvaluacion } from '../../lib/evaluacionPersonal'
+
+const input = 'w-full border border-gray-300 rounded-lg px-2.5 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-400 bg-white'
+const nuevoId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`
+
+function Caja({ titulo, nota, children }) {
+  return (
+    <section className="bg-white rounded-xl border border-line p-4 space-y-3">
+      <div>
+        <h3 className="font-bold text-ink">{titulo}</h3>
+        {nota && <p className="text-xs text-ink-2 mt-0.5">{nota}</p>}
+      </div>
+      {children}
+    </section>
+  )
+}
+
+function Area({ label, value, onChange, rows = 3 }) {
+  return (
+    <label className="block text-sm font-medium text-gray-700">{label}
+      <textarea rows={rows} maxLength={4000} value={value || ''} onChange={(e) => onChange(e.target.value)} className={`${input} mt-1 font-normal`} />
+    </label>
+  )
+}
+
+function Nota({ value, onChange, desde = 1, label }) {
+  const notas = Array.from({ length: 6 - desde }, (_, i) => i + desde)
+  return (
+    <div className="flex gap-1" role="group" aria-label={label}>
+      {notas.map((n) => {
+        const activa = String(value ?? '') === String(n)
+        return (
+          <button key={n} type="button" aria-pressed={activa} title={ESCALA.find((e) => e.nota === n)?.detalle}
+            onClick={() => onChange(activa ? '' : n)}
+            className={`w-8 h-8 rounded-lg text-sm font-semibold border ${activa ? 'bg-[#8B5CF6] border-[#8B5CF6] text-white' : 'border-line text-gray-600 hover:border-[#8B5CF6]'}`}>
+            {n}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+const Escala = () => (
+  <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-2">
+    {ESCALA.map((e) => <span key={e.nota}><b className="text-ink">{e.nota}{e.titulo && ` ${e.titulo}`}</b>: {e.detalle}</span>)}
+  </div>
+)
+
+function Competencias({ competencias, datos, cambiar, labelObs }) {
+  const poner = (c, k, v) => cambiar({ competencias: { ...datos.competencias, [c.id]: { ...datos.competencias?.[c.id], nombre: c.nombre, [k]: v } } })
+  if (!competencias.length) return <p className="text-sm text-yellow-800 bg-yellow-50 rounded-lg px-3 py-2">Todavía no hay competencias. Se cargan una sola vez, desde «Competencias» en la lista de evaluaciones.</p>
+  return competencias.map((c) => (
+    <div key={c.id} className="grid gap-2 md:grid-cols-[1fr_auto_1.5fr] md:items-center border-t border-gray-100 pt-3">
+      <span className="text-sm font-medium text-ink">{c.nombre}</span>
+      <Nota label={`Nota de ${c.nombre}`} value={datos.competencias?.[c.id]?.nota} onChange={(v) => poner(c, 'nota', v)} />
+      <input value={datos.competencias?.[c.id]?.obs || ''} maxLength={1000} onChange={(e) => poner(c, 'obs', e.target.value)} placeholder={labelObs} aria-label={`${labelObs}: ${c.nombre}`} className={input} />
+    </div>
+  ))
+}
+
+function ParteLider({ ev, datos, cambiar, competencias, r }) {
+  const objetivos = datos.objetivos || []
+  const plan = datos.plan || []
+  const enLista = (clave, lista, id, k, v) => cambiar({ [clave]: lista.map((x) => (x.id === id ? { ...x, [k]: v } : x)) })
+  const carrera = (id, k, v) => cambiar({ carrera: { ...datos.carrera, [id]: { ...datos.carrera?.[id], [k]: v } } })
+  return (
+    <>
+      <Caja titulo="1. Objetivos" nota="Cada objetivo tiene un peso; entre todos tienen que sumar 100%. Puntaje de 0 a 5.">
+        {objetivos.map((o, i) => (
+          <div key={o.id} className="border-t border-gray-100 pt-3 space-y-2">
+            <div className="flex gap-2">
+              <input value={o.objetivo || ''} maxLength={1000} onChange={(e) => enLista('objetivos', objetivos, o.id, 'objetivo', e.target.value)} placeholder={`Objetivo ${i + 1}`} aria-label={`Objetivo ${i + 1}`} className={input} />
+              <button onClick={() => { if (!o.objetivo?.trim() || confirm('¿Sacar este objetivo?')) cambiar({ objetivos: objetivos.filter((x) => x.id !== o.id) }) }} aria-label={`Sacar objetivo ${i + 1}`} className="text-gray-300 hover:text-red-500"><Trash2 className="w-4 h-4" /></button>
+            </div>
+            <div className="flex gap-3 flex-wrap items-end">
+              <label className="text-xs text-ink-2">Peso %<input type="number" min="0" max="100" value={o.peso ?? ''} onChange={(e) => enLista('objetivos', objetivos, o.id, 'peso', e.target.value)} className={`${input} !w-20 block`} /></label>
+              <label className="text-xs text-ink-2">Fecha límite<input type="date" value={o.fecha || ''} onChange={(e) => enLista('objetivos', objetivos, o.id, 'fecha', e.target.value)} className={`${input} !w-40 block`} /></label>
+              <label className="text-xs text-ink-2 flex-1 min-w-48">Situación actual<input value={o.situacion || ''} maxLength={1000} onChange={(e) => enLista('objetivos', objetivos, o.id, 'situacion', e.target.value)} className={`${input} block`} /></label>
+              <div className="text-xs text-ink-2">Puntaje<Nota desde={0} label={`Puntaje del objetivo ${i + 1}`} value={o.puntaje} onChange={(v) => enLista('objetivos', objetivos, o.id, 'puntaje', v)} /></div>
+            </div>
+          </div>
+        ))}
+        <div className="flex items-center justify-between">
+          <button onClick={() => cambiar({ objetivos: [...objetivos, { id: nuevoId() }] })} className="flex items-center gap-1 text-sm font-medium text-brand-600 hover:text-brand-700"><Plus className="w-4 h-4" />Agregar objetivo</button>
+          <span className={`text-sm font-semibold ${r.pesoTotal === 100 ? 'text-green-700' : 'text-orange-700'}`}>Pesos: {mostrar(r.pesoTotal)}%</span>
+        </div>
+        <Area label="Comentarios del líder" value={datos.comentarios} onChange={(v) => cambiar({ comentarios: v })} />
+      </Caja>
+
+      <Caja titulo="2. Competencias" nota="Justificá cada nota en las observaciones.">
+        <Escala />
+        <Competencias competencias={competencias} datos={datos} cambiar={cambiar} labelObs="Observaciones" />
+        <Area label="Resumen cualitativo" value={datos.resumen} onChange={(v) => cambiar({ resumen: v })} />
+      </Caja>
+
+      <Caja titulo="3. Plan de acción" nota="Lo completan juntos el líder y el colaborador.">
+        {plan.map((p) => (
+          <div key={p.id} className="flex gap-2 flex-wrap border-t border-gray-100 pt-3">
+            <input value={p.plan || ''} maxLength={500} onChange={(e) => enLista('plan', plan, p.id, 'plan', e.target.value)} placeholder="Plan / formación" aria-label="Plan o formación" className={`${input} !w-56`} />
+            <input value={p.descripcion || ''} maxLength={1000} onChange={(e) => enLista('plan', plan, p.id, 'descripcion', e.target.value)} placeholder="Descripción" aria-label="Descripción del plan" className={`${input} !w-auto flex-1 min-w-48`} />
+            <select value={p.estado || 'Pendiente'} onChange={(e) => enLista('plan', plan, p.id, 'estado', e.target.value)} aria-label="Estado del plan" className={`${input} !w-36`}>
+              {ESTADOS_PLAN.map((s) => <option key={s}>{s}</option>)}
+            </select>
+            <button onClick={() => cambiar({ plan: plan.filter((x) => x.id !== p.id) })} aria-label="Sacar del plan" className="text-gray-300 hover:text-red-500"><Trash2 className="w-4 h-4" /></button>
+          </div>
+        ))}
+        <button onClick={() => cambiar({ plan: [...plan, { id: nuevoId(), estado: 'Pendiente' }] })} className="flex items-center gap-1 text-sm font-medium text-brand-600 hover:text-brand-700"><Plus className="w-4 h-4" />Agregar acción</button>
+
+        <h4 className="font-semibold text-ink text-sm pt-2">Desarrollo de carrera (opcional)</h4>
+        {CARRERA.filter((c) => !c.soloSr || ev.es_senior).map((c) => {
+          const x = datos.carrera?.[c.id] || {}
+          return (
+            <div key={c.id} className="space-y-2">
+              <label className="flex items-center gap-2 text-sm text-gray-700"><input type="checkbox" checked={!!x.marca} onChange={(e) => carrera(c.id, 'marca', e.target.checked)} />{c.nombre}</label>
+              {x.marca && (
+                <div className="grid gap-2 md:grid-cols-2 pl-6">
+                  <input value={x.conocimientos || ''} maxLength={1000} onChange={(e) => carrera(c.id, 'conocimientos', e.target.value)} placeholder="Conocimientos / experiencias" aria-label="Conocimientos y experiencias" className={input} />
+                  <input value={x.pasos || ''} maxLength={1000} onChange={(e) => carrera(c.id, 'pasos', e.target.value)} placeholder="Próximos pasos" aria-label="Próximos pasos" className={input} />
+                </div>
+              )}
+            </div>
+          )
+        })}
+        <Area label="Observaciones" rows={2} value={datos.carrera_obs} onChange={(v) => cambiar({ carrera_obs: v })} />
+      </Caja>
+    </>
+  )
+}
+
+function ParteAuto({ datos, cambiar, competencias, objetivos }) {
+  return (
+    <>
+      <p className="text-sm text-violet-800 bg-violet-50 rounded-lg px-3 py-2">Acá no se muestran las notas del líder. La autoevaluación sirve para conversar en el feedback y no cambia el puntaje final.</p>
+      <Caja titulo="1. Mis objetivos" nota="¿Cuánto cumpliste cada uno? De 0 a 5.">
+        {!objetivos.length && <p className="text-sm text-ink-2">El líder todavía no cargó objetivos.</p>}
+        {objetivos.map((o) => {
+          const x = datos.objetivos?.[o.id] || {}
+          const poner = (k, v) => cambiar({ objetivos: { ...datos.objetivos, [o.id]: { ...x, [k]: v } } })
+          return (
+            <div key={o.id} className="grid gap-2 md:grid-cols-[1fr_auto_1.5fr] md:items-center border-t border-gray-100 pt-3">
+              <span className="text-sm font-medium text-ink">{o.objetivo} {o.peso && <span className="text-ink-3 font-normal">({o.peso}%)</span>}</span>
+              <Nota desde={0} label={`Mi puntaje: ${o.objetivo}`} value={x.puntaje} onChange={(v) => poner('puntaje', v)} />
+              <input value={x.comentario || ''} maxLength={1000} onChange={(e) => poner('comentario', e.target.value)} placeholder="Comentario" aria-label={`Comentario: ${o.objetivo}`} className={input} />
+            </div>
+          )
+        })}
+      </Caja>
+      <Caja titulo="2. Mis competencias">
+        <Escala />
+        <Competencias competencias={competencias} datos={datos} cambiar={cambiar} labelObs="¿Por qué esa nota?" />
+      </Caja>
+      <Caja titulo="3. En mis palabras">
+        <Area label="Logros del año" value={datos.logros} onChange={(v) => cambiar({ logros: v })} />
+        <Area label="Qué quiero mejorar" value={datos.mejoras} onChange={(v) => cambiar({ mejoras: v })} />
+        <Area label="Qué necesito de mi líder o de la empresa" value={datos.necesita} onChange={(v) => cambiar({ necesita: v })} />
+      </Caja>
+    </>
+  )
+}
+
+function Cierre({ lider, auto, cambiarLider, cambiarAuto, competencias, r, feedback, setFeedback }) {
+  const filas = [
+    ...(lider.objetivos || []).filter((o) => o.objetivo?.trim()).map((o) => ({ id: o.id, nombre: o.objetivo, a: auto.objetivos?.[o.id]?.puntaje, l: o.puntaje })),
+    ...competencias.map((c) => ({ id: c.id, nombre: c.nombre, a: auto.competencias?.[c.id]?.nota, l: lider.competencias?.[c.id]?.nota })),
+  ]
+  const vacio = (v) => v === '' || v == null
+  return (
+    <>
+      <Caja titulo="Puntaje final" nota="80% objetivos + 20% competencias ± ajuste actitudinal.">
+        <div className="flex gap-3 flex-wrap items-stretch">
+          {[['Objetivos', mostrar(r.notaObjetivos)], ['Competencias', mostrar(r.notaCompetencias)]].map(([t, v]) => (
+            <div key={t} className="border border-line rounded-xl px-4 py-2 min-w-32"><div className="text-xs text-ink-2">{t}</div><div className="text-xl font-bold text-ink">{v}</div></div>
+          ))}
+          <label className="border border-line rounded-xl px-4 py-2 text-xs text-ink-2">Ajuste actitudinal
+            <select value={lider.ajuste ?? '0'} onChange={(e) => cambiarLider({ ajuste: e.target.value })} className={`${input} block mt-1`}>
+              {['-0.5', '-0.4', '-0.3', '-0.2', '-0.1', '0', '0.1', '0.2', '0.3', '0.4', '0.5'].map((v) => <option key={v} value={v}>{Number(v) > 0 ? '+' : ''}{v.replace('.', ',')}</option>)}
+            </select>
+          </label>
+          <div className="border-2 border-[#8B5CF6] rounded-xl px-4 py-2 min-w-32"><div className="text-xs text-ink-2">Final</div>
+            <div className="text-xl font-bold text-ink">{mostrar(r.final)} {r.resultado && <span className={`text-xs px-2 py-1 rounded-full align-middle ${RESULTADOS[r.resultado]}`}>{r.resultado}</span>}</div>
+          </div>
+        </div>
+        {r.faltantes.length > 0 && <p className="text-sm text-yellow-800 bg-yellow-50 rounded-lg px-3 py-2">Para calcularlo falta: {r.faltantes.join('; ')}.</p>}
+      </Caja>
+
+      <Caja titulo="Autoevaluación y líder, lado a lado" nota="Se marcan las diferencias de 2 puntos o más, para conversarlas.">
+        <table className="w-full text-sm">
+          <thead><tr className="text-left text-xs text-ink-2"><th className="py-1">Objetivo / competencia</th><th className="text-center w-28">Autoevaluación</th><th className="text-center w-20">Líder</th></tr></thead>
+          <tbody>
+            {filas.map((f) => (
+              <tr key={f.id} className={`border-t border-gray-100 ${!vacio(f.a) && !vacio(f.l) && Math.abs(f.a - f.l) >= 2 ? 'bg-orange-50' : ''}`}>
+                <td className="py-2 pr-2">{f.nombre}</td><td className="text-center font-semibold">{vacio(f.a) ? '—' : f.a}</td><td className="text-center font-semibold">{vacio(f.l) ? '—' : f.l}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </Caja>
+
+      <Caja titulo="Cierre">
+        <Area label="Comentarios finales del colaborador" value={auto.comentarios_finales} onChange={(v) => cambiarAuto({ comentarios_finales: v })} />
+        <label className="block text-sm font-medium text-gray-700">Fecha en que se dio el feedback
+          <input type="date" value={feedback} onChange={(e) => setFeedback(e.target.value)} className={`${input} !w-44 block mt-1 font-normal`} />
+        </label>
+        <p className="text-xs text-ink-2">Al poner la fecha y guardar, la evaluación queda como Completa.</p>
+      </Caja>
+    </>
+  )
+}
+
+export default function EvaluacionDetalle({ ev, lista, onVolver, onGuardado }) {
+  const [parte, setParte] = useState('lider')
+  const [lider, setLider] = useState(ev.datos_lider || {})
+  const [auto, setAuto] = useState(ev.datos_auto || {})
+  const [listas, setListas] = useState({ lider_lista: !!ev.lider_lista, auto_lista: !!ev.auto_lista })
+  const [feedback, setFeedback] = useState(ev.fecha_feedback || '')
+  const [cambios, setCambios] = useState({}) // solo se guarda lo que se tocó
+  const [guardando, setGuardando] = useState(false)
+  const [mensaje, setMensaje] = useState(null)
+
+  const tocar = (k) => { setCambios((c) => ({ ...c, [k]: true })); setMensaje(null) }
+  const cambiarLider = (x) => { setLider((d) => ({ ...d, ...x })); tocar('datos_lider') }
+  const cambiarAuto = (x) => { setAuto((d) => ({ ...d, ...x })); tocar('datos_auto') }
+  const hayCambios = Object.keys(cambios).length > 0
+
+  const competencias = competenciasDe(lista, lider, auto)
+  const r = calcular(lider, competenciasDe(lista, lider))
+  const est = estadoDe({ ...listas, fecha_feedback: feedback })
+
+  const guardar = async () => {
+    const todo = { datos_lider: lider, datos_auto: auto, ...listas, fecha_feedback: feedback || null }
+    const datos = Object.fromEntries(Object.keys(cambios).map((k) => [k, todo[k]]))
+    setGuardando(true)
+    const { error } = await supabase.from('evaluaciones_personales').update({ ...datos, updated_at: new Date().toISOString() }).eq('id', ev.id)
+    setGuardando(false)
+    if (error) { setMensaje({ error: true, texto: `No se guardó: ${error.message}` }); return }
+    setCambios({})
+    setMensaje({ texto: 'Guardado' })
+    onGuardado()
+  }
+  const volver = () => { if (!hayCambios || confirm('Hay cambios sin guardar. ¿Salir igual?')) onVolver() }
+  const bajar = async () => {
+    try { await bajarPdfEvaluacion({ ...ev, datos_lider: lider, datos_auto: auto, fecha_feedback: feedback }, competencias) }
+    catch (e) { setMensaje({ error: true, texto: `No se pudo hacer el PDF: ${e.message}` }) }
+  }
+  const claveLista = parte === 'lider' ? 'lider_lista' : 'auto_lista'
+
+  return (
+    <div className="space-y-4">
+      <div className="bg-white rounded-xl border border-line p-4 flex items-center gap-3 flex-wrap sticky top-0 z-10">
+        <button onClick={volver} aria-label="Volver a la lista" className="text-gray-400 hover:text-brand-600"><ArrowLeft className="w-5 h-5" /></button>
+        <div className="flex-1 min-w-40">
+          <h3 className="font-bold text-ink text-lg leading-tight">{ev.colaborador} <span className={`text-xs font-medium px-2 py-1 rounded-full align-middle ${est.clase}`}>{est.texto}</span></h3>
+          <p className="text-xs text-ink-2">{[ev.puesto, ev.area, ev.lider && `Líder: ${ev.lider}`].filter(Boolean).join(' · ')}</p>
+        </div>
+        {mensaje && <span role="status" className={`text-sm ${mensaje.error ? 'text-red-600' : 'text-green-700'}`}>{mensaje.texto}</span>}
+        {hayCambios && <span className="text-xs text-orange-700">Sin guardar</span>}
+        <button onClick={bajar} className="flex items-center gap-1.5 border border-line hover:border-brand-300 text-gray-700 text-sm font-medium px-3 py-2 rounded-lg"><FileText className="w-4 h-4" />PDF</button>
+        <button onClick={guardar} disabled={!hayCambios || guardando} className="flex items-center gap-1.5 bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium px-4 py-2 rounded-lg disabled:opacity-50"><Save className="w-4 h-4" />{guardando ? 'Guardando...' : 'Guardar'}</button>
+      </div>
+
+      <div className="flex gap-2 flex-wrap">
+        {[['lider', 'Líder', UserCheck], ['auto', 'Autoevaluación', User], ['cierre', 'Cierre y feedback', Flag]].map(([id, label, Icono]) => (
+          <button key={id} onClick={() => setParte(id)} className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-medium ${parte === id ? 'bg-brand-600 text-white' : 'bg-white border border-line text-gray-600 hover:border-brand-300'}`}>
+            <Icono className="w-4 h-4" />{label}
+          </button>
+        ))}
+      </div>
+
+      {parte === 'lider' && <ParteLider ev={ev} datos={lider} cambiar={cambiarLider} competencias={competencias} r={r} />}
+      {parte === 'auto' && <ParteAuto datos={auto} cambiar={cambiarAuto} competencias={competencias} objetivos={(lider.objetivos || []).filter((o) => o.objetivo?.trim())} />}
+      {parte === 'cierre' && <Cierre lider={lider} auto={auto} cambiarLider={cambiarLider} cambiarAuto={cambiarAuto} competencias={competencias} r={r} feedback={feedback} setFeedback={(v) => { setFeedback(v); tocar('fecha_feedback') }} />}
+
+      {parte !== 'cierre' && (
+        <label className="flex items-center gap-2 bg-white rounded-xl border border-line p-4 text-sm font-medium text-ink">
+          <input type="checkbox" checked={listas[claveLista]} onChange={(e) => { setListas((s) => ({ ...s, [claveLista]: e.target.checked })); tocar(claveLista) }} />
+          {parte === 'lider' ? 'La parte del líder está terminada' : 'La autoevaluación está terminada'}
+        </label>
+      )}
+    </div>
+  )
+}
