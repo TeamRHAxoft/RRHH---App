@@ -65,7 +65,7 @@ export default function CandidatePanel({ search, candidate, etapaInicial, psicol
   const guardadoDe = (stage) => etapaDatos.find((d) => d.stage === stage)
   const textoDe = (stage) => textos[stage] ?? guardadoDe(stage)?.texto ?? ''
   // Solo SSR y SR; si ya hay algo cargado se sigue viendo aunque cambie el seniority
-  const verReferencias = pideReferencias(search.seniority) || referencias.length > 0 || !!candidate?.referencias_texto
+  const verReferencias = pideReferencias(search) || referencias.length > 0 || !!candidate?.referencias_texto
 
 
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }))

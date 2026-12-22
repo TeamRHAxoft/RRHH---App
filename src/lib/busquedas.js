@@ -16,7 +16,10 @@ export const MOTIVOS_CIERRE = ['Cubierta', 'Cancelada', 'Se cubrió internamente
 export const MODALIDADES = ['Presencial', 'Híbrida', 'Remota']
 export const SENIORITIES = ['Trainee', 'JR', 'SSR', 'SR']
 // Las referencias laborales se piden solo para estos puestos
-export const pideReferencias = (seniority) => ['SSR', 'SR'].includes(seniority)
+// Usa el campo Seniority; si está vacío, se fija si el nombre del puesto dice SSR, SR o senior.
+export const pideReferencias = (search) => (search.seniority
+  ? ['SSR', 'SR'].includes(search.seniority)
+  : /(^|[^\p{L}])(ssr|sr|(semi[\s-]?)?s[eé]nior)(?!\p{L})/iu.test(search.name || ''))
 export const PRIORIDADES = ['Alta', 'Media', 'Baja']
 export const TONO_PRIORIDAD = { Alta: 'text-red-600', Media: 'text-amber-600', Baja: 'text-gray-500' }
 

@@ -81,6 +81,7 @@ export default function SearchFormModal({ type, search, onClose, onSaved }) {
                 <option value="">—</option>
                 {SENIORITIES.map((s) => <option key={s} value={s}>{s}</option>)}
               </select>
+              <p className="text-[11px] text-gray-500 mt-1">SSR y SR habilitan las referencias laborales.</p>
             </div>
             <div className="col-span-2">
               <label className="block text-sm font-medium text-gray-700 mb-1">Líder que la pidió</label>
