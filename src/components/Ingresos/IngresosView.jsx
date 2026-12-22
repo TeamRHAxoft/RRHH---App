@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react'
-import { UserPlus, GraduationCap, UserMinus, Send } from 'lucide-react'
+import { UserPlus, GraduationCap, UserMinus, Send, ListPlus } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { personasDe, pendientes, egresoDe } from '../../lib/enviosIngreso'
 import EnviosIngreso from './EnviosIngreso'
@@ -7,6 +7,7 @@ import IngresosTable from './IngresosTable'
 import EgresosTable from './EgresosTable'
 import Titulo from '../common/Titulo'
 import { tenue } from '../../lib/colores'
+import { useListas } from '../../lib/listas'
 
 const currentYear = new Date().getFullYear()
 const YEARS = Array.from({ length: 5 }, (_, i) => currentYear - i)
@@ -19,6 +20,7 @@ const PESTANAS = [
 ]
 
 export default function IngresosView() {
+  const { editar } = useListas()
   const [activeTab, setActiveTab] = useState('general')
   const [year, setYear] = useState(currentYear)
   const [envios, setEnvios] = useState(null) // { ingresos, registros, archivos, error }
@@ -43,6 +45,8 @@ export default function IngresosView() {
     <div className="p-4 lg:p-6 flex flex-col gap-4">
       <div className="flex items-end justify-between flex-wrap gap-3">
         <Titulo seccion="ingresos" subtitulo="Altas, Academia y bajas del año.">Ingresos y Egresos</Titulo>
+        <div className="flex items-center gap-2">
+        <button onClick={() => editar('area')} className="flex items-center gap-2 border border-line rounded-lg px-3 py-2 text-sm font-semibold text-gray-700 bg-white hover:bg-gray-50"><ListPlus className="w-4 h-4 text-brand-600" />Editar desplegables</button>
         <select
           value={year}
           onChange={(e) => setYear(Number(e.target.value))}
@@ -50,6 +54,7 @@ export default function IngresosView() {
         >
           {YEARS.map((y) => <option key={y} value={y}>{y}</option>)}
         </select>
+        </div>
       </div>
 
       <div className="flex gap-2 flex-wrap">

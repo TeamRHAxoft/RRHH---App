@@ -1,7 +1,8 @@
 import { useState, useEffect, useRef } from 'react'
 import { supabase } from '../../lib/supabase'
 import { Plus, Trash2, X } from 'lucide-react'
-import { AREAS, PUESTOS } from '../../lib/constants'
+import { useListas } from '../../lib/listas'
+import SelectLista from '../common/SelectLista'
 import { EGRESO_COLUMNS, TIPOS_EGRESO, asColumns } from '../../lib/columns'
 import { BoolCell, DateCell, TextCell, SelectCell } from '../common/TableCells'
 import ExportButtons from '../common/ExportButtons'
@@ -52,15 +53,11 @@ export function AddEgresoPanel({ year, inicial, onClose, onAdded }) {
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Área</label>
-            <select value={form.area} onChange={set('area')} className={input}>
-              <option value="">—</option>{AREAS.map((o) => <option key={o}>{o}</option>)}
-            </select>
+            <SelectLista lista="area" value={form.area} onChange={(v) => setForm((f) => ({ ...f, area: v }))} className={input} />
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Puesto</label>
-            <select value={form.puesto} onChange={set('puesto')} className={input}>
-              <option value="">—</option>{PUESTOS.map((o) => <option key={o}>{o}</option>)}
-            </select>
+            <SelectLista lista="puesto" value={form.puesto} onChange={(v) => setForm((f) => ({ ...f, puesto: v }))} className={input} />
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Fecha de ingreso</label>
@@ -94,6 +91,7 @@ export function AddEgresoPanel({ year, inicial, onClose, onAdded }) {
 }
 
 export default function EgresosTable({ year }) {
+  const { cambio } = useListas()
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
@@ -116,7 +114,7 @@ export default function EgresosTable({ year }) {
         setRows(data || [])
         setLoading(false)
       })
-  }, [year])
+  }, [year, cambio])
 
   const updateField = async (id, field, value) => {
     setRows((prev) => prev.map((r) => r.id === id ? { ...r, [field]: value } : r))
@@ -177,8 +175,8 @@ export default function EgresosTable({ year }) {
                 ) : rows.map((row) => (
                   <tr key={row.id} className="hover:bg-gray-50">
                     <td className={CELL + ' font-medium'}><TextCell value={row.nombre_apellido} onChange={(v) => updateField(row.id, 'nombre_apellido', v)} /></td>
-                    <td className={CELL}><SelectCell value={row.area} onChange={(v) => updateField(row.id, 'area', v)} options={AREAS} /></td>
-                    <td className={CELL}><SelectCell value={row.puesto} onChange={(v) => updateField(row.id, 'puesto', v)} options={PUESTOS} /></td>
+                    <td className={CELL}><SelectCell value={row.area} onChange={(v) => updateField(row.id, 'area', v)} lista="area" /></td>
+                    <td className={CELL}><SelectCell value={row.puesto} onChange={(v) => updateField(row.id, 'puesto', v)} lista="puesto" /></td>
                     <td className={CELL}><DateCell value={row.fecha_ingreso} onChange={(v) => updateField(row.id, 'fecha_ingreso', v)} /></td>
                     <td className={CELL}><DateCell value={row.fecha_egreso} onChange={(v) => updateField(row.id, 'fecha_egreso', v)} /></td>
                     <td className={CELL}><SelectCell value={row.tipo_egreso} onChange={(v) => updateField(row.id, 'tipo_egreso', v)} options={TIPOS_EGRESO} /></td>

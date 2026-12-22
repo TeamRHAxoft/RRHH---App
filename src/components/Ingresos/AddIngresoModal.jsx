@@ -1,21 +1,19 @@
 import { useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { X } from 'lucide-react'
-import { AREAS, SOLICITANTES, PUESTOS, FUENTES_RECLUTAMIENTO } from '../../lib/constants'
+import SelectLista from '../common/SelectLista'
 
-function SelectField({ label, value, onChange, options, required }) {
+function SelectField({ label, value, onChange, lista }) {
   return (
     <div>
-      <label className="block text-sm font-medium text-gray-700 mb-1">{label}{required && ' *'}</label>
-      <select
-        required={required}
+      <label className="block text-sm font-medium text-gray-700 mb-1">{label}</label>
+      <SelectLista
+        lista={lista}
         value={value}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={onChange}
+        vacio="— Seleccionar —"
         className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-400"
-      >
-        <option value="">— Seleccionar —</option>
-        {options.map((o) => <option key={o} value={o}>{o}</option>)}
-      </select>
+      />
     </div>
   )
 }
@@ -66,10 +64,10 @@ export default function AddIngresoModal({ tipo, year, onClose, onAdded, initialD
               placeholder="Nombre Apellido"
             />
           </div>
-          <SelectField label="Área" value={form.area} onChange={set('area')} options={AREAS} />
-          <SelectField label="Puesto" value={form.puesto} onChange={set('puesto')} options={PUESTOS} />
-          <SelectField label="Quien lo solicita" value={form.solicitado_por} onChange={set('solicitado_por')} options={SOLICITANTES} />
-          <SelectField label="Fuente de reclutamiento" value={form.fuente_reclutamiento} onChange={set('fuente_reclutamiento')} options={FUENTES_RECLUTAMIENTO} />
+          <SelectField label="Área" value={form.area} onChange={set('area')} lista="area" />
+          <SelectField label="Puesto" value={form.puesto} onChange={set('puesto')} lista="puesto" />
+          <SelectField label="Quien lo solicita" value={form.solicitado_por} onChange={set('solicitado_por')} lista="lider" />
+          <SelectField label="Fuente de reclutamiento" value={form.fuente_reclutamiento} onChange={set('fuente_reclutamiento')} lista="fuente" />
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Fecha estimada de ingreso</label>
             <input

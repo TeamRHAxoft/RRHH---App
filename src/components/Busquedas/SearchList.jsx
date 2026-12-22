@@ -4,13 +4,15 @@ import { Plus, FolderOpen, Briefcase, Filter, ChevronLeft, ChevronRight, Users, 
 import SearchRow from './SearchRow'
 import SearchFormModal from './SearchFormModal'
 import CandidatePanel from './CandidatePanel'
-import { AREAS, FUENTES_RECLUTAMIENTO, CONSULTORAS } from '../../lib/constants'
+import { CONSULTORAS } from '../../lib/constants'
+import { useListas } from '../../lib/listas'
 import { ESTADOS_BUSQUEDA, esDescarte } from '../../lib/busquedas'
 import TarjetasResumen from '../common/TarjetasResumen'
 
 const SIN_FILTROS = { puesto: '', estado: '', area: '', lider: '', consultora: '', fuente: '', desde: '', hasta: '' }
 
 export default function SearchList({ type }) {
+  const { listas } = useListas()
   const [searches, setSearches] = useState([])
   const [candidates, setCandidates] = useState([])
   const [loading, setLoading] = useState(true)
@@ -92,7 +94,7 @@ export default function SearchList({ type }) {
               <label className={label}>Área</label>
               <select value={borrador.area} onChange={set('area')} className={campo}>
                 <option value="">Todas</option>
-                {AREAS.map((a) => <option key={a} value={a}>{a}</option>)}
+                {listas.area.map((a) => <option key={a} value={a}>{a}</option>)}
               </select>
             </div>
             <div>
@@ -116,7 +118,7 @@ export default function SearchList({ type }) {
               <label className={label}>Fuente</label>
               <select value={borrador.fuente} onChange={set('fuente')} className={campo}>
                 <option value="">Todas</option>
-                {FUENTES_RECLUTAMIENTO.map((f) => <option key={f} value={f}>{f}</option>)}
+                {listas.fuente.map((f) => <option key={f} value={f}>{f}</option>)}
               </select>
             </div>
             <div>

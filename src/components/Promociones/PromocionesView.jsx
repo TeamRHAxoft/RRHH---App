@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '../../lib/supabase'
 import { Plus, Trash2, X, BarChart2, Download } from 'lucide-react'
-import { AREAS, SOLICITANTES, PUESTOS } from '../../lib/constants'
+import { useListas, ordenar } from '../../lib/listas'
+import { SelectCell } from '../common/TableCells'
 import ExportButtons from '../common/ExportButtons'
 import { PROMOCION_COLUMNS, asColumns } from '../../lib/columns'
 import Titulo from '../common/Titulo'
@@ -66,20 +67,6 @@ function TextCell({ value, onChange }) {
     >
       {value || <span className="text-gray-300">—</span>}
     </span>
-  )
-}
-
-function SelectCell({ value, onChange, options }) {
-  return (
-    <select
-      value={value || ''}
-      onChange={(e) => onChange(e.target.value || null)}
-      className="text-xs border-0 bg-transparent focus:outline-none focus:ring-1 focus:ring-brand-400 rounded pr-5 pl-1 text-gray-700 cursor-pointer w-full appearance-auto"
-      style={{ minWidth: '100px' }}
-    >
-      <option value="">—</option>
-      {options.map((o) => <option key={o} value={o}>{o}</option>)}
-    </select>
   )
 }
 
@@ -175,7 +162,7 @@ function ReporteModal({ rows, year, onClose }) {
   const renuncias = rows.filter((r) => r.renuncia === true).length
   const despidos = rows.filter((r) => r.despido === true).length
 
-  const byArea = AREAS.reduce((acc, area) => {
+  const byArea = ordenar([...new Set(rows.map((r) => r.area_actual).filter(Boolean))]).reduce((acc, area) => {
     const list = rows.filter((r) => r.area_actual === area)
     if (list.length > 0) acc[area] = list
     return acc
@@ -286,6 +273,7 @@ function ReporteModal({ rows, year, onClose }) {
 }
 
 export default function PromocionesView() {
+  const { cambio } = useListas()
   const currentYear = new Date().getFullYear()
   const [year, setYear] = useState(currentYear)
   const [rows, setRows] = useState([])
@@ -294,7 +282,7 @@ export default function PromocionesView() {
   const [loading, setLoading] = useState(true)
   const years = Array.from({ length: 4 }, (_, i) => currentYear - 1 + i)
 
-  useEffect(() => { fetchRows() }, [year])
+  useEffect(() => { fetchRows() }, [year, cambio])
 
   const fetchRows = async () => {
     setLoading(true)
@@ -404,13 +392,13 @@ export default function PromocionesView() {
                   rows.map((row) => (
                     <tr key={row.id} className="hover:bg-gray-50">
                       <td className={CELL + ' font-medium'}><TextCell value={row.nombre_apellido} onChange={(v) => updateField(row.id, 'nombre_apellido', v)} /></td>
-                      <td className={CELL}><SelectCell value={row.area_anterior} onChange={(v) => updateField(row.id, 'area_anterior', v)} options={AREAS} /></td>
-                      <td className={CELL}><SelectCell value={row.puesto_anterior} onChange={(v) => updateField(row.id, 'puesto_anterior', v)} options={PUESTOS} /></td>
-                      <td className={CELL}><SelectCell value={row.lider_anterior} onChange={(v) => updateField(row.id, 'lider_anterior', v)} options={SOLICITANTES} /></td>
+                      <td className={CELL}><SelectCell value={row.area_anterior} onChange={(v) => updateField(row.id, 'area_anterior', v)} lista="area" /></td>
+                      <td className={CELL}><SelectCell value={row.puesto_anterior} onChange={(v) => updateField(row.id, 'puesto_anterior', v)} lista="puesto" /></td>
+                      <td className={CELL}><SelectCell value={row.lider_anterior} onChange={(v) => updateField(row.id, 'lider_anterior', v)} lista="lider" /></td>
                       <td className={CELL}><DateCell value={row.fecha_nuevo_puesto} onChange={(v) => updateField(row.id, 'fecha_nuevo_puesto', v)} /></td>
-                      <td className={CELL}><SelectCell value={row.area_actual} onChange={(v) => updateField(row.id, 'area_actual', v)} options={AREAS} /></td>
-                      <td className={CELL}><SelectCell value={row.puesto_actual} onChange={(v) => updateField(row.id, 'puesto_actual', v)} options={PUESTOS} /></td>
-                      <td className={CELL}><SelectCell value={row.lider_actual} onChange={(v) => updateField(row.id, 'lider_actual', v)} options={SOLICITANTES} /></td>
+                      <td className={CELL}><SelectCell value={row.area_actual} onChange={(v) => updateField(row.id, 'area_actual', v)} lista="area" /></td>
+                      <td className={CELL}><SelectCell value={row.puesto_actual} onChange={(v) => updateField(row.id, 'puesto_actual', v)} lista="puesto" /></td>
+                      <td className={CELL}><SelectCell value={row.lider_actual} onChange={(v) => updateField(row.id, 'lider_actual', v)} lista="lider" /></td>
                       <td className={CELL}><DateCell value={row.entrevista_status_90dias} onChange={(v) => updateField(row.id, 'entrevista_status_90dias', v)} /></td>
                       <td className={CELL + ' text-center'}><BoolCell value={row.entrevista_status_hecha} onChange={(v) => updateField(row.id, 'entrevista_status_hecha', v)} /></td>
                       <td className={CELL}><DateCell value={row.fecha_envio_consulta_prueba} onChange={(v) => updateField(row.id, 'fecha_envio_consulta_prueba', v)} /></td>

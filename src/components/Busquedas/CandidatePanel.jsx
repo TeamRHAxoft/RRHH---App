@@ -2,7 +2,8 @@ import { useState, useEffect, useRef } from 'react'
 import { supabase } from '../../lib/supabase'
 import { X, Upload, Download, Trash2, FileText, ExternalLink, History, Sparkles, Loader2, ClipboardCheck, User, ChevronDown, ChevronUp, PhoneCall } from 'lucide-react'
 import { textoDelCv, datosDelCv } from '../../lib/leerCv'
-import { CONSULTORAS, FUENTES_RECLUTAMIENTO, RESULTADO_OPTIONS } from '../../lib/constants'
+import { CONSULTORAS, RESULTADO_OPTIONS } from '../../lib/constants'
+import SelectLista from '../common/SelectLista'
 import { etapasDe, esDescarte, colorEtapa, pideReferencias } from '../../lib/busquedas'
 import { tenue } from '../../lib/colores'
 import { safeName } from '../../lib/files'
@@ -367,10 +368,7 @@ export default function CandidatePanel({ search, candidate, etapaInicial, psicol
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Fuente</label>
-                  <select value={form.fuente} onChange={set('fuente')} className={input}>
-                    <option value="">—</option>
-                    {FUENTES_RECLUTAMIENTO.map((f) => <option key={f} value={f}>{f}</option>)}
-                  </select>
+                  <SelectLista lista="fuente" value={form.fuente} onChange={(v) => setForm((f) => ({ ...f, fuente: v }))} className={input} />
                 </div>
                 {!isInternal && (
                   <div>

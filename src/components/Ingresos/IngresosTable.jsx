@@ -7,7 +7,7 @@ import { AddEgresoPanel } from './EgresosTable'
 import ExportButtons from '../common/ExportButtons'
 import { hoy, fecha, registroDe, egresoDe } from '../../lib/enviosIngreso'
 import { INGRESO_COLUMNS } from '../../lib/columns'
-import { AREAS, SOLICITANTES, PUESTOS, FUENTES_RECLUTAMIENTO } from '../../lib/constants'
+import { useListas } from '../../lib/listas'
 import { tenue } from '../../lib/colores'
 
 // Se guarda al salir del campo, para no guardar fechas a medio escribir
@@ -22,6 +22,7 @@ function FechaEnvio({ valor, etiqueta, onGuardar }) {
 }
 
 export default function IngresosTable({ tipo, year, onDesvincular }) {
+  const { cambio } = useListas()
   const [rows, setRows] = useState([])
   const [showAddModal, setShowAddModal] = useState(false)
   const [loading, setLoading] = useState(true)
@@ -31,7 +32,7 @@ export default function IngresosTable({ tipo, year, onDesvincular }) {
 
   useEffect(() => {
     fetchRows()
-  }, [tipo, year])
+  }, [tipo, year, cambio]) // cambio: se modificó el nombre de una opción
 
   const fetchRows = async () => {
     setLoading(true)
@@ -84,7 +85,7 @@ export default function IngresosTable({ tipo, year, onDesvincular }) {
 
   // Tipos de celda
   const texto = (campo) => (row) => <TextCell value={row[campo]} onChange={(v) => updateField(row.id, campo, v)} />
-  const lista = (campo, options) => (row) => <SelectCell value={row[campo]} options={options} onChange={(v) => updateField(row.id, campo, v)} />
+  const lista = (campo, id) => (row) => <SelectCell value={row[campo]} lista={id} onChange={(v) => updateField(row.id, campo, v)} />
   const dia = (campo) => (row) => <DateCell value={row[campo]} onChange={(v) => updateField(row.id, campo, v)} />
   const siNo = (campo) => (row) => <div className="text-center"><BoolCell value={row[campo]} onChange={(v) => updateField(row.id, campo, v)} /></div>
   const enviadoEl = (row, envio) => registroDe(registros, row, envio)?.enviado_el?.slice(0, 10)
@@ -109,12 +110,12 @@ export default function IngresosTable({ tipo, year, onDesvincular }) {
   const GRUPOS = [
     { titulo: 'Datos de la persona', color: '#2563EB', columnas: [
       { key: 'nombre_apellido', titulo: 'Nombre y apellido', celda: texto('nombre_apellido') },
-      { key: 'area', titulo: 'Área', celda: lista('area', AREAS) },
-      { key: 'puesto', titulo: 'Puesto', celda: lista('puesto', PUESTOS) },
-      { key: 'solicitado_por', titulo: 'Quien lo solicita', celda: lista('solicitado_por', SOLICITANTES) },
+      { key: 'area', titulo: 'Área', celda: lista('area', 'area') },
+      { key: 'puesto', titulo: 'Puesto', celda: lista('puesto', 'puesto') },
+      { key: 'solicitado_por', titulo: 'Quien lo solicita', celda: lista('solicitado_por', 'lider') },
     ] },
     { titulo: 'Selección', color: '#0F766E', columnas: [
-      { key: 'fuente_reclutamiento', titulo: 'Fuente de reclutamiento', celda: lista('fuente_reclutamiento', FUENTES_RECLUTAMIENTO) },
+      { key: 'fuente_reclutamiento', titulo: 'Fuente de reclutamiento', celda: lista('fuente_reclutamiento', 'fuente') },
       { key: 'es_referido', titulo: '¿Es referido?', celda: siNo('es_referido') },
       { key: 'referido_por', titulo: '¿Quién lo refirió?', celda: texto('referido_por') },
       { key: 'resultado_psicotecnico', titulo: 'Psicotécnico', celda: texto('resultado_psicotecnico') },

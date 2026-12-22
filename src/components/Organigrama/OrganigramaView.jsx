@@ -3,7 +3,7 @@ import { supabase } from '../../lib/supabase'
 import {
   Plus, Minus, X, Search, Network, MapPin, Camera, Trash2, ChevronDown, ChevronUp, Eye, EyeOff, Maximize2,
 } from 'lucide-react'
-import { AREAS } from '../../lib/constants'
+import { useListas } from '../../lib/listas'
 import { safeName } from '../../lib/files'
 import { colorArea } from '../../lib/colores'
 import Titulo from '../common/Titulo'
@@ -130,6 +130,7 @@ function Nodo({ persona, ctx }) {
 }
 
 function PersonaPanel({ persona, personas, onClose, onSaved }) {
+  const { listas } = useListas()
   const [form, setForm] = useState({
     nombre: persona?.nombre || '',
     puesto: persona?.puesto || '',
@@ -242,7 +243,7 @@ function PersonaPanel({ persona, personas, onClose, onSaved }) {
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Área</label>
             <input list="org-areas" maxLength={100} value={form.area} onChange={set('area')} className={input} />
-            <datalist id="org-areas">{AREAS.map((a) => <option key={a} value={a} />)}</datalist>
+            <datalist id="org-areas">{listas.area.map((a) => <option key={a} value={a} />)}</datalist>
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Ubicación</label>

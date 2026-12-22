@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useListas, conActual, EDITAR } from '../../lib/listas'
 
 // Celdas editables reutilizadas en las tablas (Ingresos, Egresos, ...)
 
@@ -65,16 +66,19 @@ export function TextCell({ value, onChange }) {
   )
 }
 
-export function SelectCell({ value, onChange, options }) {
+/** Con `lista` usa una lista editable y suma la opción para modificarla; si no, las `options` que recibe. */
+export function SelectCell({ value, onChange, options, lista }) {
+  const { listas, editar } = useListas()
   return (
     <select
       value={value || ''}
-      onChange={(e) => onChange(e.target.value || null)}
+      onChange={(e) => (e.target.value === EDITAR ? editar(lista) : onChange(e.target.value || null))}
       className="text-xs border-0 bg-transparent focus:outline-none focus:ring-1 focus:ring-brand-400 rounded pr-5 pl-1 text-gray-700 cursor-pointer w-full appearance-auto"
       style={{ minWidth: '100px' }}
     >
       <option value="">—</option>
-      {options.map((o) => <option key={o} value={o}>{o}</option>)}
+      {conActual(lista ? listas[lista] : options, value).map((o) => <option key={o} value={o}>{o}</option>)}
+      {lista && <option value={EDITAR}>+ Agregar o modificar…</option>}
     </select>
   )
 }

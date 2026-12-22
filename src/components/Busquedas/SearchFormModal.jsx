@@ -1,12 +1,15 @@
 import { useState, useEffect, useRef } from 'react'
 import { supabase } from '../../lib/supabase'
 import { X } from 'lucide-react'
-import { AREAS, SOLICITANTES, CONSULTORAS } from '../../lib/constants'
+import { CONSULTORAS } from '../../lib/constants'
+import { useListas } from '../../lib/listas'
+import SelectLista from '../common/SelectLista'
 import { MODALIDADES, PRIORIDADES, SENIORITIES } from '../../lib/busquedas'
 
 const hoy = () => new Date().toISOString().slice(0, 10)
 
 export default function SearchFormModal({ type, search, onClose, onSaved }) {
+  const { listas } = useListas()
   const [form, setForm] = useState({
     name: search?.name || '',
     area: search?.area || '',
@@ -70,10 +73,7 @@ export default function SearchFormModal({ type, search, onClose, onSaved }) {
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Área</label>
-              <select value={form.area} onChange={set('area')} className={input}>
-                <option value="">—</option>
-                {AREAS.map((a) => <option key={a} value={a}>{a}</option>)}
-              </select>
+              <SelectLista lista="area" value={form.area} onChange={(v) => setForm((f) => ({ ...f, area: v }))} className={input} />
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Seniority</label>
@@ -86,7 +86,7 @@ export default function SearchFormModal({ type, search, onClose, onSaved }) {
             <div className="col-span-2">
               <label className="block text-sm font-medium text-gray-700 mb-1">Líder que la pidió</label>
               <input list="lideres-busqueda" maxLength={120} value={form.solicitante} onChange={set('solicitante')} className={input} />
-              <datalist id="lideres-busqueda">{SOLICITANTES.map((s) => <option key={s} value={s} />)}</datalist>
+              <datalist id="lideres-busqueda">{listas.lider.map((s) => <option key={s} value={s} />)}</datalist>
             </div>
             {type === 'externa' && (
               <div className="col-span-2">

@@ -18,6 +18,7 @@ import ReportesGeneralView from './components/Reportes/ReportesView'
 import PedirTurno from './components/Turnos/PedirTurno'
 import { TABS } from './lib/secciones'
 import { tenue } from './lib/colores'
+import ListasProvider from './components/common/ListasProvider'
 import { PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 
 const esPaginaTurnos = new URLSearchParams(window.location.search).has('turno')
@@ -59,6 +60,7 @@ function AppInterna() {
   if (!session || previewLogin) return <Login />
 
   return (
+    <ListasProvider>
     <div className="min-h-screen flex flex-col bg-[#F7FAFC]">
       <Header user={session.user} tabs={TABS} activeTab={activeTab} onTabChange={setActiveTab} />
       {recuperando && (
@@ -121,5 +123,6 @@ function AppInterna() {
       </main>
       </div>
     </div>
+    </ListasProvider>
   )
 }
