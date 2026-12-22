@@ -104,10 +104,13 @@ export const autoObjetivos = (auto) => Object.entries(auto?.objetivos || {})
 export const autoPlan = (auto) => Object.entries(auto?.plan || {})
   .filter(([, x]) => x.nombre && x.comentario?.trim()).map(([id, x]) => ({ id, ...x }))
 
-/** La autoevaluación es opcional: no frena el avance. */
+/** Día en que el colaborador respondió al feedback (las primeras evaluaciones lo guardaban junto a los comentarios). */
+export const fechaRespuesta = (ev) => ev.fecha_feedback || ev.datos_auto?.comentarios_el || ''
+
+/** Completa = el líder terminó y el colaborador respondió. La autoevaluación es opcional: no frena el avance. */
 export function estadoDe(ev) {
-  if (ev.fecha_feedback) return { texto: 'Completa', clase: 'bg-green-100 text-green-700' }
-  if (ev.lider_lista) return { texto: 'Falta el feedback', clase: 'bg-violet-100 text-violet-700' }
+  if (ev.lider_lista && fechaRespuesta(ev) && ev.datos_auto?.comentarios_finales?.trim()) return { texto: 'Completa', clase: 'bg-green-100 text-green-700' }
+  if (ev.lider_lista) return { texto: 'Falta la respuesta del colaborador', clase: 'bg-violet-100 text-violet-700' }
   if (ev.auto_lista) return { texto: 'Falta el líder', clase: 'bg-yellow-100 text-yellow-800' }
   return { texto: 'Pendiente', clase: 'bg-gray-100 text-gray-600' }
 }
@@ -185,10 +188,7 @@ export async function bajarPdfEvaluacion(ev, competencias) {
   if (y > H - 130) { doc.addPage(); y = 40 }
   tabla('Conformidad', ['', 'Nombre y apellido', 'Estado'], [
     ['Líder', ev.lider || 'Falta cargar el líder', ev.lider_lista ? `Evaluación completada${l.completada_el ? ` el ${fechaCorta(l.completada_el)}` : ''}` : 'Pendiente'],
-    ['Colaborador', ev.colaborador, [
-      a.comentarios_finales?.trim() && `Comentarios escritos${a.comentarios_el ? ` el ${fechaCorta(a.comentarios_el)}` : ''}`,
-      ev.fecha_feedback && `Feedback recibido el ${fechaCorta(ev.fecha_feedback)}`,
-    ].filter(Boolean).join('\n') || 'Pendiente'],
+    ['Colaborador', ev.colaborador, a.comentarios_finales?.trim() ? `Respondió al feedback${fechaRespuesta(ev) ? ` el ${fechaCorta(fechaRespuesta(ev))}` : ''}` : 'Pendiente'],
   ])
   doc.save(`Evaluacion_${esPrueba(ev) ? 'periodo_de_prueba_' : ''}${ev.year}_${ev.colaborador.replace(/[^\p{L}\p{N}]+/gu, '_')}.pdf`)
 }

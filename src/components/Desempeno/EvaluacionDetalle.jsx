@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '../../lib/supabase'
 import { ArrowLeft, Save, FileText, Plus, Trash2, UserCheck, User, Flag } from 'lucide-react'
-import { ESCALA, ESTADOS_PLAN, CARRERA, RESULTADOS, calcular, competenciasDe, repartirPesos, objetivosConTexto, buscarAnterior, nombreEvaluacion, esPrueba, autoObjetivos, hoy, fechaCorta, estadoDe, mostrar, bajarPdfEvaluacion } from '../../lib/evaluacionPersonal'
+import { ESCALA, ESTADOS_PLAN, CARRERA, RESULTADOS, calcular, competenciasDe, repartirPesos, objetivosConTexto, buscarAnterior, nombreEvaluacion, esPrueba, autoObjetivos, hoy, fechaRespuesta, estadoDe, mostrar, bajarPdfEvaluacion } from '../../lib/evaluacionPersonal'
 
 const input = 'w-full border border-gray-300 rounded-lg px-2.5 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-400 bg-white'
 const nuevoId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`
@@ -18,11 +18,11 @@ function Caja({ titulo, nota, children }) {
   )
 }
 
-function Area({ label, value, onChange, rows = 3, obligatorio, marcar }) {
+function Area({ label, value, onChange, rows = 3, obligatorio, marcar, disabled }) {
   const falta = obligatorio && marcar && !value?.trim()
   return (
     <label className="block text-sm font-medium text-gray-700">{label}{obligatorio && <span className="text-red-600"> *</span>}
-      <textarea rows={rows} maxLength={4000} value={value || ''} aria-required={obligatorio} aria-invalid={!!falta} onChange={(e) => onChange(e.target.value)} className={`${input} mt-1 font-normal ${falta ? '!border-red-400 !bg-red-50' : ''}`} />
+      <textarea rows={rows} disabled={disabled} maxLength={4000} value={value || ''} aria-required={obligatorio} aria-invalid={!!falta} onChange={(e) => onChange(e.target.value)} className={`${input} mt-1 font-normal disabled:!bg-gray-50 ${falta ? '!border-red-400 !bg-red-50' : ''}`} />
       {falta && <span className="block text-xs font-normal text-red-600">Este campo es obligatorio.</span>}
     </label>
   )
@@ -254,8 +254,14 @@ function ParteAuto({ ev, datos, cambiar, competencias, anterior, cargando }) {
   )
 }
 
-function Cierre({ lider, auto, cambiarLider, cambiarAuto, competencias, r, feedback, setFeedback }) {
+function Cierre({ lider, auto, cambiarLider, cambiarAuto, competencias, r, liderLista, marcar, feedback, setFeedback }) {
   const vacio = (v) => v === '' || v == null
+  const abierta = liderLista || !!auto.comentarios_finales?.trim() || !!feedback
+  const responder = (v) => {
+    cambiarAuto({ comentarios_finales: v, comentarios_el: null })
+    if (!v.trim()) setFeedback('')
+    else if (!feedback) setFeedback(hoy())
+  }
   const comp = competencias.map((c) => ({ id: c.id, nombre: c.nombre, a: auto.competencias?.[c.id]?.nota, l: lider.competencias?.[c.id]?.nota }))
   const obj = autoObjetivos(auto).map((o) => ({ id: o.id, nombre: o.nombre, a: o.puntaje, l: o.anterior }))
   const tablas = [
@@ -297,13 +303,13 @@ function Cierre({ lider, auto, cambiarLider, cambiarAuto, competencias, r, feedb
         ))}
       </Caja>
 
-      <Caja titulo="Cierre">
-        <Area label="Comentarios finales del colaborador" value={auto.comentarios_finales} onChange={(v) => cambiarAuto({ comentarios_finales: v })} />
-        <p className="text-xs text-ink-2">{auto.comentarios_el ? `Comentarios guardados el ${fechaCorta(auto.comentarios_el)}.` : 'La fecha de los comentarios se anota sola al guardar.'}</p>
-        <label className="block text-sm font-medium text-gray-700">Fecha en que se dio el feedback
-          <input type="date" value={feedback} onChange={(e) => setFeedback(e.target.value)} className={`${input} !w-44 block mt-1 font-normal`} />
+      <Caja titulo="Respuesta del colaborador al feedback" nota="Es obligatoria: sin ella la evaluación no queda Completa.">
+        {!abierta && <p className="text-sm text-yellow-800 bg-yellow-50 rounded-lg px-3 py-2">Se completa cuando la parte del líder está terminada.</p>}
+        <Area label="Comentarios finales del colaborador" obligatorio marcar={marcar} disabled={!abierta} value={auto.comentarios_finales} onChange={responder} />
+        <label className="block text-sm font-medium text-gray-700">Fecha en que respondió<span className="text-red-600"> *</span>
+          <input type="date" max={hoy()} disabled={!abierta} value={feedback} onChange={(e) => setFeedback(e.target.value)} className={`${input} !w-44 block mt-1 font-normal`} />
         </label>
-        <p className="text-xs text-ink-2">Al poner la fecha y guardar, la evaluación queda como Completa.</p>
+        <p className="text-xs text-ink-2">Se pone sola la de hoy al escribir los comentarios. Si respondió otro día, corregila.</p>
       </Caja>
     </>
   )
@@ -314,7 +320,7 @@ export default function EvaluacionDetalle({ ev, lista, onVolver, onGuardado }) {
   const [lider, setLider] = useState(ev.datos_lider || {})
   const [auto, setAuto] = useState(ev.datos_auto || {})
   const [listas, setListas] = useState({ lider_lista: !!ev.lider_lista, auto_lista: !!ev.auto_lista })
-  const [feedback, setFeedback] = useState(ev.fecha_feedback || '')
+  const [feedback, setFeedback] = useState(fechaRespuesta(ev))
   const [cambios, setCambios] = useState({}) // solo se guarda lo que se tocó
   const [guardando, setGuardando] = useState(false)
   const [mensaje, setMensaje] = useState(null)
@@ -337,7 +343,7 @@ export default function EvaluacionDetalle({ ev, lista, onVolver, onGuardado }) {
 
   const competencias = competenciasDe(lista, lider, auto)
   const r = calcular(lider, competenciasDe(lista, lider))
-  const est = estadoDe({ ...listas, fecha_feedback: feedback })
+  const est = estadoDe({ ...listas, datos_auto: auto, fecha_feedback: feedback })
 
   // Se puede guardar a medias, pero no dar por terminada la parte del líder ni cerrar sin esto.
   // En la de período de prueba los objetivos y las notas no son obligatorios.
@@ -349,17 +355,21 @@ export default function EvaluacionDetalle({ ev, lista, onVolver, onGuardado }) {
 
   const guardar = async () => {
     if ((listas.lider_lista || feedback) && faltan.length) { pedirFaltantes(); return }
-    // La fecha de los comentarios del colaborador se anota sola cuando cambian
-    const texto = auto.comentarios_finales?.trim() || ''
-    const autoFinal = texto === (ev.datos_auto?.comentarios_finales?.trim() || '') ? auto : { ...auto, comentarios_el: texto ? hoy() : null }
-    const todo = { datos_lider: lider, datos_auto: autoFinal, ...listas, fecha_feedback: feedback || null }
+    const respondio = !!auto.comentarios_finales?.trim()
+    const problema = listas.lider_lista && !lider.completada_el ? ['lider', 'Falta la fecha en que el líder completó la evaluación.']
+      : lider.completada_el > hoy() ? ['lider', 'La fecha del líder no puede ser futura.']
+        : feedback && !respondio ? ['cierre', 'Faltan los comentarios finales del colaborador.']
+          : respondio && !feedback ? ['cierre', 'Falta la fecha en que respondió el colaborador.']
+            : feedback > hoy() ? ['cierre', 'La fecha de la respuesta no puede ser futura.']
+              : feedback && lider.completada_el > feedback ? ['cierre', 'La respuesta del colaborador no puede ser anterior a la fecha en que el líder completó la evaluación.'] : null
+    if (problema) { setMarcar(true); setParte(problema[0]); setMensaje({ error: true, texto: problema[1] }); return }
+    const todo = { datos_lider: lider, datos_auto: auto, ...listas, fecha_feedback: feedback || null }
     const datos = Object.fromEntries(Object.keys(cambios).map((k) => [k, todo[k]]))
     setGuardando(true)
     const { error } = await supabase.from('evaluaciones_personales').update({ ...datos, updated_at: new Date().toISOString() }).eq('id', ev.id)
     setGuardando(false)
     if (error) { setMensaje({ error: true, texto: `No se guardó: ${error.message}` }); return }
     setCambios({})
-    setAuto(autoFinal)
     setMensaje({ texto: 'Guardado' })
     onGuardado()
   }
@@ -394,17 +404,24 @@ export default function EvaluacionDetalle({ ev, lista, onVolver, onGuardado }) {
 
       {parte === 'lider' && <ParteLider ev={ev} datos={lider} cambiar={cambiarLider} competencias={competencias} r={r} marcar={marcar} />}
       {parte === 'auto' && <ParteAuto ev={ev} datos={auto} cambiar={cambiarAuto} competencias={competencias} anterior={previa.ev} cargando={previa.cargando} />}
-      {parte === 'cierre' && <Cierre lider={lider} auto={auto} cambiarLider={cambiarLider} cambiarAuto={cambiarAuto} competencias={competencias} r={r} feedback={feedback} setFeedback={(v) => { setFeedback(v); tocar('fecha_feedback') }} />}
+      {parte === 'cierre' && <Cierre lider={lider} auto={auto} cambiarLider={cambiarLider} cambiarAuto={cambiarAuto} competencias={competencias} r={r} liderLista={listas.lider_lista} marcar={marcar} feedback={feedback} setFeedback={(v) => { setFeedback(v); tocar('fecha_feedback') }} />}
 
       {parte !== 'cierre' && (
-        <label className="flex items-center gap-2 bg-white rounded-xl border border-line p-4 text-sm font-medium text-ink">
+        <div className="flex items-center gap-x-6 gap-y-3 flex-wrap bg-white rounded-xl border border-line p-4 text-sm font-medium text-ink">
+        <label className="flex items-center gap-2">
           <input type="checkbox" checked={listas[claveLista]} onChange={(e) => {
             if (parte === 'lider' && e.target.checked && faltan.length) { pedirFaltantes(); return }
             setListas((s) => ({ ...s, [claveLista]: e.target.checked })); tocar(claveLista)
             if (parte === 'lider') cambiarLider({ completada_el: e.target.checked ? hoy() : null })
           }} />
-          {parte === 'lider' ? `La parte del líder está terminada${listas.lider_lista && lider.completada_el ? ` (${fechaCorta(lider.completada_el)})` : ''}` : 'La autoevaluación está terminada'}
+          {parte === 'lider' ? 'La parte del líder está terminada' : 'La autoevaluación está terminada'}
         </label>
+          {parte === 'lider' && listas.lider_lista && (
+            <label className="flex items-center gap-2">Fecha en que la completó
+              <input type="date" max={hoy()} value={lider.completada_el || ''} onChange={(e) => cambiarLider({ completada_el: e.target.value || null })} className={`${input} !w-44 font-normal`} />
+            </label>
+          )}
+        </div>
       )}
     </div>
   )
