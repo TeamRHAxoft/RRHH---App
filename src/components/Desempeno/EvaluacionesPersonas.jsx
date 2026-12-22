@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { supabase } from '../../lib/supabase'
 import { Plus, Trash2, Pencil, X, ListChecks, ChevronRight } from 'lucide-react'
-import { calcular, competenciasDe, estadoDe, mostrar, RESULTADOS } from '../../lib/evaluacionPersonal'
+import { calcular, competenciasDe, leerListaPegada, estadoDe, mostrar, RESULTADOS } from '../../lib/evaluacionPersonal'
 import EvaluacionDetalle from './EvaluacionDetalle'
 
 const input = 'w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-400 bg-white'
@@ -84,6 +84,8 @@ function PersonaModal({ ev, year, areas, onClose, onSaved }) {
 function CompetenciasModal({ lista, onClose, onSaved }) {
   const [nueva, setNueva] = useState('')
   const [error, setError] = useState('')
+  const [guardando, setGuardando] = useState(false)
+  const paraAgregar = leerListaPegada(nueva, lista.map((c) => c.nombre))
   const correr = async (consulta) => {
     const { error: err } = await consulta
     setError(err ? err.message : '')
@@ -92,9 +94,13 @@ function CompetenciasModal({ lista, onClose, onSaved }) {
   }
   const agregar = async (e) => {
     e.preventDefault()
-    if (!nueva.trim()) return
+    if (!paraAgregar.length) return
+    const larga = paraAgregar.find((n) => n.length > 200)
+    if (larga) { setError(`Esta es demasiado larga (máximo 200 letras): "${larga.slice(0, 60)}…"`); return }
     const orden = Math.max(0, ...lista.map((c) => c.orden)) + 1
-    if (await correr(supabase.from('evaluacion_competencias').insert([{ nombre: nueva.trim(), orden }]))) setNueva('')
+    setGuardando(true)
+    if (await correr(supabase.from('evaluacion_competencias').insert(paraAgregar.map((nombre, i) => ({ nombre, orden: orden + i }))))) setNueva('')
+    setGuardando(false)
   }
   const renombrar = (c, nombre) => {
     if (nombre.trim() && nombre.trim() !== c.nombre) correr(supabase.from('evaluacion_competencias').update({ nombre: nombre.trim() }).eq('id', c.id))
@@ -112,9 +118,14 @@ function CompetenciasModal({ lista, onClose, onSaved }) {
             <button onClick={() => borrar(c)} aria-label={`Sacar ${c.nombre}`} className="text-gray-300 hover:text-red-500 px-2"><Trash2 className="w-4 h-4" /></button>
           </div>
         ))}
-        <form onSubmit={agregar} className="flex gap-2">
-          <input value={nueva} maxLength={200} onChange={(e) => setNueva(e.target.value)} placeholder="Agregar competencia" className={input} />
-          <button className="bg-brand-600 hover:bg-brand-700 text-white rounded-lg px-4 text-sm font-medium">Agregar</button>
+        <form onSubmit={agregar} className="space-y-2">
+          <label className="block text-sm font-medium text-gray-700">Pegá la lista, una competencia por renglón
+            <textarea rows={6} value={nueva} onChange={(e) => setNueva(e.target.value)} placeholder={'Trabajo en equipo\nComunicación\nOrientación a resultados'} className={`${input} mt-1 font-normal resize-y`} />
+          </label>
+          <button disabled={!paraAgregar.length || guardando} className="w-full bg-brand-600 hover:bg-brand-700 text-white rounded-lg py-2 text-sm font-medium disabled:opacity-50">
+            {guardando ? 'Guardando...' : paraAgregar.length > 1 ? `Agregar ${paraAgregar.length} competencias` : 'Agregar'}
+          </button>
+          {nueva.trim() && !paraAgregar.length && <p className="text-xs text-ink-2">Esas ya están en la lista.</p>}
         </form>
         {error && <p className="text-red-500 text-xs">{error}</p>}
       </div>

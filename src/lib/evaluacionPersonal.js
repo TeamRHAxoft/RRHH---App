@@ -30,6 +30,15 @@ export const mostrar = (n) => (n == null ? '—' : n.toLocaleString('es-AR', { m
 
 const objetivosConTexto = (d) => (d?.objetivos || []).filter((o) => o.objetivo?.trim())
 
+/** Separa una lista pegada (de Excel, Word o un mail): una por renglón, sin viñetas ni números, sin repetidas. */
+export function leerListaPegada(texto, existentes = []) {
+  const vistas = new Set(existentes.map((n) => n.trim().toLowerCase()))
+  return texto.split(/\r?\n/)
+    .map((r) => (r.split('\t').map((c) => c.trim()).find((c) => c && !/^\d+[.)-]*$/.test(c)) || '')
+      .replace(/^(?:[-–—•·*▪◦●]+|\d+\s*[.)-]+)\s*/, '').trim())
+    .filter((n) => n && !vistas.has(n.toLowerCase()) && vistas.add(n.toLowerCase()))
+}
+
 /** Junta la lista general de competencias con las notas guardadas (y conserva las que ya no están en la lista pero tienen nota). */
 export function competenciasDe(lista, ...datos) {
   const vistas = lista.map(({ id, nombre }) => ({ id, nombre }))
