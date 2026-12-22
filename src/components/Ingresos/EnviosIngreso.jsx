@@ -1,0 +1,261 @@
+import { useState } from 'react'
+import { supabase } from '../../lib/supabase'
+import { Upload, Download, Trash2, X, Mail, Check, Clock, AlertTriangle, Send, Minus, Link2 } from 'lucide-react'
+import { fileIcon, formatSize, safeName } from '../../lib/files'
+import { ENVIOS, aplica, situacion, datosDe, registroDe, enlaceMail, hoy, fecha } from '../../lib/enviosIngreso'
+
+const BUCKET = 'recursos'
+const MAX_MB = 50
+const input = 'w-full border border-gray-300 rounded-lg px-3 py-2 text-sm font-normal focus:outline-none focus:ring-2 focus:ring-brand-400 bg-white'
+const ESTILO = {
+  listo: ['bg-green-50 text-green-800 border-green-200', Check],
+  enviado: ['bg-blue-50 text-blue-800 border-blue-200', Clock],
+  enviar: ['bg-yellow-50 text-yellow-900 border-yellow-300', Send],
+  vencido: ['bg-red-50 text-red-800 border-red-300', AlertTriangle],
+  espera: ['bg-white text-ink-2 border-line', Clock],
+  nada: ['bg-white text-ink-3 border-line', Minus],
+}
+
+async function subir(archivo, carpeta) {
+  if (archivo.size > MAX_MB * 1024 * 1024) throw new Error(`El archivo supera los ${MAX_MB} MB.`)
+  const ruta = `ingresos/${carpeta}/${crypto.randomUUID()}/${safeName(archivo.name)}`
+  const { error } = await supabase.storage.from(BUCKET).upload(ruta, archivo, { contentType: archivo.type || undefined })
+  if (error) throw new Error(`No se pudo subir el archivo: ${error.message}`)
+  return ruta
+}
+async function bajar(a) {
+  const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(a.file_path, 60, { download: a.file_nombre })
+  if (error) alert(`No se pudo descargar: ${error.message}`)
+  else window.location.href = data.signedUrl
+}
+
+function Archivo({ a, onBorrar }) {
+  const { Icon, tone } = a.enlace ? { Icon: Link2, tone: 'bg-brand-50 text-brand-600' } : fileIcon(a.file_nombre)
+  return (
+    <li className="flex items-center gap-2 text-sm">
+      <span className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${tone}`}><Icon className="w-4 h-4" /></span>
+      <span className="flex-1 min-w-0 break-words text-ink">{a.file_nombre} <span className="text-xs text-ink-3">{formatSize(a.file_size)}</span></span>
+      {a.enlace ? <a href={a.enlace} target="_blank" rel="noopener noreferrer" className="text-xs font-semibold text-brand-600 hover:underline">Abrir</a>
+        : <button type="button" onClick={() => bajar(a)} aria-label={`Descargar ${a.file_nombre}`} title="Descargar" className="text-gray-500 hover:text-brand-600"><Download className="w-4 h-4" /></button>}
+      {onBorrar && <button type="button" onClick={onBorrar} aria-label={`Sacar ${a.file_nombre}`} title="Sacar" className="text-gray-400 hover:text-red-500"><Trash2 className="w-4 h-4" /></button>}
+    </li>
+  )
+}
+
+function Plantillas({ envio, archivos, recargar }) {
+  const [subiendo, setSubiendo] = useState(false)
+  const [enlace, setEnlace] = useState(null) // null = cerrado
+  const [error, setError] = useState('')
+  const agregar = async (e) => {
+    const elegidos = [...e.target.files]
+    e.target.value = ''
+    if (!elegidos.length) return
+    setSubiendo(true); setError('')
+    try {
+      for (const f of elegidos) {
+        const ruta = await subir(f, 'para-enviar')
+        const { error: err } = await supabase.from('ingreso_archivos').insert([{ tipo: envio.id, file_path: ruta, file_nombre: f.name, file_size: f.size }])
+        if (err) { await supabase.storage.from(BUCKET).remove([ruta]); throw new Error(`No se guardó: ${err.message}`) }
+      }
+    } catch (err) { setError(err.message) }
+    setSubiendo(false)
+    recargar()
+  }
+  const agregarEnlace = async (e) => {
+    e.preventDefault()
+    let url
+    try { url = new URL(enlace.trim()) } catch { url = null }
+    if (!url || !['http:', 'https:'].includes(url.protocol)) { setError('Pegá el enlace completo, empezando con https://'); return }
+    const { error: err } = await supabase.from('ingreso_archivos').insert([{ tipo: envio.id, enlace: url.href, file_nombre: 'Formulario en línea' }])
+    if (err) { setError(`No se guardó: ${err.message}`); return }
+    setEnlace(null); setError(''); recargar()
+  }
+  const borrar = async (a) => {
+    if (!confirm(`¿Sacar "${a.file_nombre}"? Se borra para todo el equipo.`)) return
+    const { error: err } = await supabase.from('ingreso_archivos').delete().eq('id', a.id)
+    if (err) { setError(err.message); return }
+    if (a.file_path) await supabase.storage.from(BUCKET).remove([a.file_path])
+    recargar()
+  }
+  return (
+    <section className="bg-white rounded-xl border border-line p-4 flex flex-col gap-3">
+      <div><h3 className="font-bold text-ink">{envio.titulo}</h3><p className="text-xs text-ink-2">{envio.cuando}</p></div>
+      {archivos.length ? <ul className="space-y-2">{archivos.map((a) => <Archivo key={a.id} a={a} onBorrar={() => borrar(a)} />)}</ul> : <p className="text-sm text-ink-2">Todavía no hay archivo ni enlace.</p>}
+      {error && <p className="text-xs text-red-600">{error}</p>}
+      {envio.responde && (enlace === null
+        ? <button onClick={() => setEnlace('')} className="mt-auto text-sm font-semibold text-brand-600 hover:text-brand-700 flex items-center justify-center gap-1.5"><Link2 className="w-4 h-4" />Usar un enlace a un formulario</button>
+        : <form onSubmit={agregarEnlace} className="mt-auto flex gap-2"><input autoFocus value={enlace} maxLength={2000} onChange={(e) => setEnlace(e.target.value)} placeholder="https://..." aria-label={`Enlace de ${envio.titulo}`} className={input} /><button className="bg-brand-600 text-white text-sm font-medium px-3 rounded-lg">Guardar</button></form>)}
+      <label className={`${envio.responde ? '' : 'mt-auto'} flex items-center justify-center gap-1.5 rounded-lg border-2 border-dashed border-line hover:border-brand-400 py-2 text-sm font-semibold text-brand-600 cursor-pointer focus-within:ring-2 focus-within:ring-brand-400`}>
+        <Upload className="w-4 h-4" />{subiendo ? 'Subiendo...' : 'Subir archivo'}
+        <input type="file" multiple disabled={subiendo} onChange={agregar} aria-label={`Subir archivo de ${envio.titulo}`} className="sr-only" />
+      </label>
+    </section>
+  )
+}
+
+function EnvioModal({ persona, envio, registro, archivos, onClose, recargar }) {
+  const alLider = envio.para === 'lider'
+  const prueba = envio.id === 'prueba'
+  const enlaces = archivos.filter((a) => a.enlace).map((a) => a.enlace)
+  const hayArchivo = archivos.some((a) => a.file_path)
+  const previo = datosDe(persona, envio.id, registro)
+  const [form, setForm] = useState({
+    lider: persona.lider || persona.solicitado_por || '', mail: (alLider ? persona.mail_lider : persona.mail_colaborador) || '',
+    enviado: previo.enviado, enviadoEl: previo.enviadoEl?.slice(0, 10) || '', respondio: previo.respondio, recibidoEl: previo.recibidoEl?.slice(0, 10) || '',
+    confirma: persona.paso_periodo_prueba == null ? '' : persona.paso_periodo_prueba ? 'si' : 'no',
+  })
+  const [archivo, setArchivo] = useState(null)
+  const [guardando, setGuardando] = useState(false)
+  const [error, setError] = useState('')
+  const set = (x) => setForm((f) => ({ ...f, ...x }))
+
+  const guardar = async (e) => {
+    e.preventDefault()
+    const f = form
+    const problema = f.enviado && !f.enviadoEl ? 'Falta la fecha de envío.'
+      : f.respondio && !f.enviado ? 'Para cargar la respuesta, marcá primero que lo enviaste.'
+        : f.respondio && !f.recibidoEl ? 'Falta la fecha de la respuesta.'
+          : [f.enviado && f.enviadoEl, f.respondio && f.recibidoEl].some((x) => x && x > hoy()) ? 'La fecha no puede ser futura.'
+            : f.respondio && f.recibidoEl < f.enviadoEl ? 'La respuesta no puede ser anterior al envío.'
+              : prueba && f.respondio && !f.confirma ? 'Indicá si el líder confirma el puesto.'
+                : archivo && !f.respondio ? 'Para adjuntar la respuesta, marcá que ya respondió.' : ''
+    if (problema) { setError(problema); return }
+    setGuardando(true); setError('')
+    let ruta = null
+    try {
+      if (archivo) ruta = await subir(archivo, persona.id)
+      const datos = { enviado_el: f.enviado ? f.enviadoEl : null, recibido_el: f.respondio ? f.recibidoEl : null, ...(ruta && { file_path: ruta, file_nombre: archivo.name }) }
+      const { error: err } = registro
+        ? await supabase.from('ingreso_envios').update(datos).eq('id', registro.id)
+        : await supabase.from('ingreso_envios').insert([{ ...datos, ingreso_id: persona.id, tipo: envio.id }])
+      if (err) throw new Error(`No se guardó: ${err.message}`)
+      if (ruta && registro?.file_path) await supabase.storage.from(BUCKET).remove([registro.file_path])
+      ruta = null
+      const mail = f.mail.trim() || null
+      const { error: err2 } = await supabase.from('ingresos').update({
+        ...(alLider ? { lider: f.lider.trim() || null, mail_lider: mail } : { mail_colaborador: mail }),
+        ...(envio.id === 'seguimiento' && {
+          entrevista_seguimiento_hecha: f.respondio,
+          ...(f.respondio && !persona.fecha_entrevista_seguimiento && { fecha_entrevista_seguimiento: f.recibidoEl }),
+        }),
+        ...(prueba && {
+          consulta_prueba_enviada: f.enviado, paso_periodo_prueba: f.respondio ? f.confirma === 'si' : null,
+          ...(f.enviado && !persona.fecha_envio_consulta_prueba && { fecha_envio_consulta_prueba: f.enviadoEl }),
+        }),
+        updated_at: new Date().toISOString(),
+      }).eq('id', persona.id)
+      if (err2) throw new Error(`No se guardó: ${err2.message}`)
+      await recargar()
+      onClose()
+    } catch (err) {
+      if (ruta) await supabase.storage.from(BUCKET).remove([ruta])
+      setError(err.message); setGuardando(false)
+    }
+  }
+
+  const paso = (n, t) => <h4 className="font-semibold text-ink text-sm flex items-center gap-2"><span className="w-6 h-6 rounded-full bg-[#22A06B] text-white text-xs font-bold flex items-center justify-center">{n}</span>{t}</h4>
+  return (
+    <div className="fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center z-50 p-4">
+      <div role="dialog" aria-label={envio.titulo} className="bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
+        <div className="flex items-start justify-between p-5 border-b">
+          <div><h3 className="font-bold text-ink">{envio.titulo}</h3>
+            <p className="text-sm text-ink-2">{[persona.nombre_apellido, persona.puesto, persona.fecha_estimada_ingreso && `ingreso ${fecha(persona.fecha_estimada_ingreso)}`].filter(Boolean).join(' · ')}</p></div>
+          <button onClick={onClose} aria-label="Cerrar" className="text-gray-400 hover:text-gray-600"><X className="w-5 h-5" /></button>
+        </div>
+        <form onSubmit={guardar} className="p-5 space-y-5">
+          <div className="space-y-2">
+            {paso(1, hayArchivo || !enlaces.length ? 'Descargá el archivo' : 'Revisá el formulario')}
+            {archivos.length ? <ul className="space-y-2">{archivos.map((a) => <Archivo key={a.id} a={a} />)}</ul>
+              : <p className="text-sm text-yellow-800 bg-yellow-50 rounded-lg px-3 py-2">Todavía no hay archivo ni enlace. Se carga una sola vez, arriba en «{envio.titulo}».</p>}
+          </div>
+          <div className="space-y-2">
+            {paso(2, `Mandalo por mail ${alLider ? 'al líder' : 'al colaborador'}`)}
+            <div className="grid sm:grid-cols-2 gap-3">
+              {alLider && <label className="text-sm font-medium text-gray-700">Líder<input value={form.lider} maxLength={200} onChange={(e) => set({ lider: e.target.value })} className={`${input} mt-1`} /></label>}
+              <label className="text-sm font-medium text-gray-700">{alLider ? 'Mail del líder' : 'Mail del colaborador'}<input type="email" value={form.mail} maxLength={200} onChange={(e) => set({ mail: e.target.value })} className={`${input} mt-1`} /></label>
+            </div>
+            <a href={enlaceMail(envio.id, persona, { mail: form.mail.trim(), lider: form.lider.trim(), enlaces })} className="inline-flex items-center gap-1.5 bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium px-4 py-2 rounded-lg"><Mail className="w-4 h-4" />Abrir mail con el texto listo</a>
+            <p className="text-xs text-ink-2">Se abre tu programa de mail. {enlaces.length > 0 && 'El enlace al formulario ya va en el texto. '}{hayArchivo && 'Adjuntá ahí el archivo que descargaste.'}</p>
+          </div>
+          <div className="space-y-2">
+            {paso(3, 'Dejalo registrado')}
+            <div className="flex items-center gap-3 flex-wrap min-h-10">
+              <label className="flex items-center gap-2 text-sm text-gray-700"><input type="checkbox" checked={form.enviado} onChange={(e) => set({ enviado: e.target.checked, enviadoEl: e.target.checked ? form.enviadoEl || hoy() : '' })} />Ya lo envié</label>
+              {form.enviado && <input type="date" aria-label="Fecha de envío" max={hoy()} value={form.enviadoEl} onChange={(e) => set({ enviadoEl: e.target.value })} className={`${input} !w-40`} />}
+            </div>
+            {envio.responde && (
+              <div className="flex items-center gap-3 flex-wrap min-h-10">
+                <label className="flex items-center gap-2 text-sm text-gray-700"><input type="checkbox" checked={form.respondio} onChange={(e) => set({ respondio: e.target.checked, recibidoEl: e.target.checked ? form.recibidoEl || hoy() : '' })} />{alLider ? 'El líder ya respondió' : 'El colaborador ya respondió'}</label>
+                {form.respondio && <input type="date" aria-label="Fecha de la respuesta" max={hoy()} value={form.recibidoEl} onChange={(e) => set({ recibidoEl: e.target.value })} className={`${input} !w-40`} />}
+              </div>
+            )}
+            {prueba && form.respondio && (
+              <label className="block text-sm font-medium text-gray-700">¿Confirma el puesto?
+                <select value={form.confirma} onChange={(e) => set({ confirma: e.target.value })} className={`${input} mt-1`}><option value="">— Seleccionar —</option><option value="si">Sí, continúa</option><option value="no">No pasó el período de prueba</option></select>
+              </label>
+            )}
+            {envio.responde && (form.respondio || registro?.file_path) && (
+              <div className="space-y-2">
+                {registro?.file_path && <ul><Archivo a={registro} /></ul>}
+                {form.respondio && <label className="block text-sm font-medium text-gray-700">{registro?.file_path ? 'Reemplazar la respuesta' : 'Respuesta en archivo (opcional)'}
+                  <input type="file" onChange={(e) => setArchivo(e.target.files?.[0] || null)} className="block mt-1 text-sm font-normal" /></label>}
+              </div>
+            )}
+          </div>
+          {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+          <div className="flex gap-3">
+            <button type="button" onClick={onClose} className="flex-1 border border-gray-300 text-gray-700 rounded-lg py-2 text-sm hover:bg-gray-50">Cancelar</button>
+            <button disabled={guardando} className="flex-1 bg-brand-600 hover:bg-brand-700 text-white rounded-lg py-2 text-sm font-medium disabled:opacity-50">{guardando ? 'Guardando...' : 'Guardar'}</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  )
+}
+
+export default function EnviosIngreso({ datos, personas, year, recargar }) {
+  const [abierto, setAbierto] = useState(null) // { persona, envio }
+  if (!datos) return <p className="text-sm text-ink-2 py-10 text-center">Cargando...</p>
+  if (datos.error) return <p className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">No se pudieron cargar los envíos: {datos.error}</p>
+  const deTipo = (id) => datos.archivos.filter((a) => a.tipo === id)
+  return (
+    <div className="space-y-5">
+      <div>
+        <h2 className="font-bold text-ink">Archivos para enviar</h2>
+        <p className="text-sm text-ink-2 mb-3">Se suben una sola vez y sirven para todos los ingresos.</p>
+        <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4">{ENVIOS.map((e) => <Plantillas key={e.id} envio={e} archivos={deTipo(e.id)} recargar={recargar} />)}</div>
+      </div>
+      <div>
+        <h2 className="font-bold text-ink">Envíos por persona</h2>
+        <p className="text-sm text-ink-2 mb-3">Tocá un recuadro para mandarlo o registrar la respuesta. En amarillo, lo que hay que enviar; en rojo, lo que se pasó de fecha.</p>
+        <div className="bg-white rounded-xl border border-line overflow-x-auto">
+          <table className="w-full text-sm" style={{ minWidth: 1180 }}>
+            <thead><tr className="text-left text-xs">{['Persona', ...ENVIOS.map((e) => e.titulo)].map((t) => <th key={t} className="px-3 py-2 bg-blue-600 text-white font-semibold">{t}</th>)}</tr></thead>
+            <tbody>
+              {!personas.length ? <tr><td colSpan={6} className="text-center text-ink-2 py-10">No hay ingresos de {year}. Se agregan en la pestaña Ingresos o Academia.</td></tr>
+                : personas.map((p) => (
+                  <tr key={p.id} className="border-b border-gray-100 align-top">
+                    <td className="px-3 py-3"><span className="font-semibold text-ink">{p.nombre_apellido}</span>
+                      <span className="block text-xs text-ink-2">{[p.tipo === 'academia' && 'Academia', p.puesto, p.fecha_estimada_ingreso ? `ingreso ${fecha(p.fecha_estimada_ingreso)}` : 'sin fecha de ingreso'].filter(Boolean).join(' · ')}</span></td>
+                    {ENVIOS.map((e) => {
+                      if (!aplica(p, e)) return <td key={e.id} className="px-3 py-3 text-xs text-ink-3">No corresponde</td>
+                      const s = situacion(p, e.id, registroDe(datos.registros, p, e.id))
+                      const [clase, Icono] = ESTILO[s.clave]
+                      return (
+                        <td key={e.id} className="px-3 py-3 w-[17%]">
+                          <button onClick={() => setAbierto({ persona: p, envio: e })} aria-label={`${e.titulo} de ${p.nombre_apellido}: ${s.texto}`} className={`w-full flex items-start gap-2 text-left text-xs font-medium rounded-lg border px-3 py-2 hover:shadow ${clase}`}>
+                            <Icono className="w-4 h-4 shrink-0" />{s.texto}
+                          </button>
+                        </td>
+                      )
+                    })}
+                  </tr>
+                ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      {abierto && <EnvioModal {...abierto} registro={registroDe(datos.registros, abierto.persona, abierto.envio.id)} archivos={deTipo(abierto.envio.id)} onClose={() => setAbierto(null)} recargar={recargar} />}
+    </div>
+  )
+}

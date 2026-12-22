@@ -35,7 +35,12 @@ export default function IngresosTable({ tipo, year }) {
 
   const handleDelete = async (id) => {
     if (confirm('¿Eliminar este registro?')) {
-      await supabase.from('ingresos').delete().eq('id', id)
+      // Los archivos que devolvió el líder se borran con el registro
+      const { data } = await supabase.from('ingreso_envios').select('file_path').eq('ingreso_id', id)
+      const rutas = (data || []).map((r) => r.file_path).filter(Boolean)
+      const { error } = await supabase.from('ingresos').delete().eq('id', id)
+      if (error) { alert(`No se pudo eliminar: ${error.message}`); return }
+      if (rutas.length) await supabase.storage.from('recursos').remove(rutas)
       setRows((prev) => prev.filter((r) => r.id !== id))
     }
   }

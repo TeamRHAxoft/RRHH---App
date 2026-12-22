@@ -1,5 +1,8 @@
-import { useState } from 'react'
-import { UserPlus, GraduationCap, UserMinus } from 'lucide-react'
+import { useState, useEffect, useCallback } from 'react'
+import { UserPlus, GraduationCap, UserMinus, Send } from 'lucide-react'
+import { supabase } from '../../lib/supabase'
+import { personasDe, pendientes } from '../../lib/enviosIngreso'
+import EnviosIngreso from './EnviosIngreso'
 import IngresosTable from './IngresosTable'
 import EgresosTable from './EgresosTable'
 import Titulo from '../common/Titulo'
@@ -11,12 +14,29 @@ const YEARS = Array.from({ length: 5 }, (_, i) => currentYear - i)
 const PESTANAS = [
   { id: 'general', label: 'Ingresos', icon: UserPlus, color: '#22A06B' },
   { id: 'academia', label: 'Academia', icon: GraduationCap, color: '#F59E0B' },
+  { id: 'envios', label: 'Envíos', icon: Send, color: '#0B7FB8' },
   { id: 'egresos', label: 'Egresos', icon: UserMinus, color: '#E5484D' },
 ]
 
 export default function IngresosView() {
   const [activeTab, setActiveTab] = useState('general')
   const [year, setYear] = useState(currentYear)
+  const [envios, setEnvios] = useState(null) // { ingresos, registros, archivos, error }
+
+  const cargarEnvios = useCallback(async () => {
+    const [i, r, a] = await Promise.all([
+      supabase.from('ingresos').select('*').in('year', [year, year - 1]),
+      supabase.from('ingreso_envios').select('*'),
+      supabase.from('ingreso_archivos').select('*').order('created_at'),
+    ])
+    const err = i.error || r.error || a.error
+    setEnvios({ ingresos: i.data || [], registros: r.data || [], archivos: a.data || [], error: err?.message })
+  }, [year])
+  // Se vuelve a leer al cambiar de pestaña, por si se tocó la tabla de ingresos
+  useEffect(() => { const t = setTimeout(cargarEnvios, 0); return () => clearTimeout(t) }, [cargarEnvios, activeTab])
+
+  const personas = envios && !envios.error ? personasDe(envios.ingresos, year) : []
+  const faltan = pendientes(personas, envios?.registros || [])
 
   return (
     <div className="p-4 lg:p-6 flex flex-col gap-4">
@@ -42,6 +62,7 @@ export default function IngresosView() {
               style={activo ? { background: color, borderColor: color, color: '#fff' } : { background: tenue(color, '14'), borderColor: tenue(color, '33'), color }}
             >
               <Icono className="w-4 h-4" />{label}
+              {id === 'envios' && faltan > 0 && <span title={`${faltan} para enviar o reclamar`} className="min-w-5 h-5 px-1.5 rounded-full bg-[#E5484D] text-white text-xs flex items-center justify-center">{faltan}</span>}
             </button>
           )
         })}
@@ -49,6 +70,7 @@ export default function IngresosView() {
 
       {activeTab === 'egresos'
         ? <EgresosTable year={year} />
+        : activeTab === 'envios' ? <EnviosIngreso datos={envios} personas={personas} year={year} recargar={cargarEnvios} />
         : <IngresosTable tipo={activeTab} year={year} />}
     </div>
   )
