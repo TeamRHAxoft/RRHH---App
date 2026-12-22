@@ -85,6 +85,8 @@ function CompetenciasModal({ lista, onClose, onSaved }) {
   const [nueva, setNueva] = useState('')
   const [error, setError] = useState('')
   const [guardando, setGuardando] = useState(false)
+  const [agregando, setAgregando] = useState(!lista.length) // el recuadro para pegar está abierto
+  const [aviso, setAviso] = useState('')
   const paraAgregar = leerListaPegada(nueva, lista.map((c) => c.nombre))
   const correr = async (consulta) => {
     const { error: err } = await consulta
@@ -99,7 +101,10 @@ function CompetenciasModal({ lista, onClose, onSaved }) {
     if (larga) { setError(`Esta es demasiado larga (máximo 200 letras): "${larga.slice(0, 60)}…"`); return }
     const orden = Math.max(0, ...lista.map((c) => c.orden)) + 1
     setGuardando(true)
-    if (await correr(supabase.from('evaluacion_competencias').insert(paraAgregar.map((nombre, i) => ({ nombre, orden: orden + i }))))) setNueva('')
+    if (await correr(supabase.from('evaluacion_competencias').insert(paraAgregar.map((nombre, i) => ({ nombre, orden: orden + i }))))) {
+      setNueva(''); setAgregando(false)
+      setAviso(paraAgregar.length === 1 ? 'Se guardó 1 competencia.' : `Se guardaron ${paraAgregar.length} competencias.`)
+    }
     setGuardando(false)
   }
   const renombrar = (c, nombre) => {
@@ -118,7 +123,14 @@ function CompetenciasModal({ lista, onClose, onSaved }) {
             <button onClick={() => borrar(c)} aria-label={`Sacar ${c.nombre}`} className="text-gray-300 hover:text-red-500 px-2"><Trash2 className="w-4 h-4" /></button>
           </div>
         ))}
-        <form onSubmit={agregar} className="space-y-2">
+        {aviso && <p role="status" className="text-sm text-green-700 bg-green-50 rounded-lg px-3 py-2">{aviso}</p>}
+        {!agregando && (
+          <div className="flex gap-3 pt-1">
+            <button onClick={() => { setAgregando(true); setAviso('') }} className="flex-1 border border-gray-300 text-gray-700 rounded-lg py-2 text-sm hover:bg-gray-50">Agregar más</button>
+            <button onClick={onClose} className="flex-1 bg-brand-600 hover:bg-brand-700 text-white rounded-lg py-2 text-sm font-medium">Listo</button>
+          </div>
+        )}
+        {agregando && <form onSubmit={agregar} className="space-y-2">
           <label className="block text-sm font-medium text-gray-700">Pegá la lista, una competencia por renglón
             <textarea rows={6} value={nueva} onChange={(e) => setNueva(e.target.value)} placeholder={'Trabajo en equipo\nComunicación\nOrientación a resultados'} className={`${input} mt-1 font-normal resize-y`} />
           </label>
@@ -126,7 +138,7 @@ function CompetenciasModal({ lista, onClose, onSaved }) {
             {guardando ? 'Guardando...' : paraAgregar.length > 1 ? `Agregar ${paraAgregar.length} competencias` : 'Agregar'}
           </button>
           {nueva.trim() && !paraAgregar.length && <p className="text-xs text-ink-2">Esas ya están en la lista.</p>}
-        </form>
+        </form>}
         {error && <p className="text-red-500 text-xs">{error}</p>}
       </div>
     </Modal>
