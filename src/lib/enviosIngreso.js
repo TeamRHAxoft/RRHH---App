@@ -1,5 +1,6 @@
 // Lo que se manda por cada ingreso: a quién, cuándo y en qué está.
 import { addDays, addMonths, format, parseISO } from 'date-fns'
+import { normalizar } from './evaluacionPersonal.js'
 
 export const ENVIOS = [
   { id: 'confirmacion', titulo: 'Confirmación de ingreso', para: 'lider', responde: true, cuando: 'Antes del ingreso. La completa el líder.' },
@@ -43,6 +44,7 @@ export function situacion(p, tipo, registro, dia = hoy()) {
   if (tipo === 'prueba' && d.respondio) return { clave: 'listo', texto: p.paso_periodo_prueba ? 'Puesto confirmado' : 'No pasó el período de prueba' }
   if (d.respondio) return { clave: 'listo', texto: `${tipo === 'confirmacion' ? 'Completada' : 'Respondida'}${el(d.recibidoEl)}` }
   if (d.enviado && tipo === 'induccion') return { clave: 'listo', texto: `Enviado${el(d.enviadoEl)}` }
+  if (p.egreso) return { clave: 'nada', texto: p.egreso.fecha_egreso ? `Egresó el ${fecha(p.egreso.fecha_egreso)}` : 'Desvinculado' }
   if (p.renuncia) return { clave: 'nada', texto: 'Renunció' }
   if (d.enviado && tipo !== 'prueba') return { clave: 'enviado', texto: `Enviada${el(d.enviadoEl)}. Falta la respuesta` }
   if (!f) return d.enviado ? { clave: 'enviado', texto: `Enviado${el(d.enviadoEl)}. Falta la respuesta` } : { clave: 'nada', texto: 'Falta la fecha de ingreso' }
@@ -78,6 +80,15 @@ export function personasDe(ingresos, year, dia = hoy()) {
   return ingresos.filter((p) => p.year === year || (actual && p.year === year - 1 && p.fecha_estimada_ingreso
     && dia < masDias(masMeses(p.fecha_estimada_ingreso, 6), DIAS_AVISO)))
     .sort((a, b) => (b.fecha_estimada_ingreso || '').localeCompare(a.fecha_estimada_ingreso || ''))
+}
+
+/** El egreso de esa persona, si lo tiene: mismo nombre y posterior a este ingreso (pudo irse y volver a entrar). */
+export function egresoDe(egresos, p) {
+  const nombre = normalizar(p.nombre_apellido)
+  const entro = p.fecha_estimada_ingreso?.slice(0, 10)
+  return egresos.filter((e) => nombre && normalizar(e.nombre_apellido) === nombre
+    && (!entro || (e.fecha_egreso ? e.fecha_egreso.slice(0, 10) >= entro : !e.fecha_ingreso || e.fecha_ingreso.slice(0, 10) === entro)))
+    .sort((a, b) => (a.fecha_egreso || '9').localeCompare(b.fecha_egreso || '9'))[0]
 }
 
 export const registroDe = (registros, p, tipo) => registros.find((r) => r.ingreso_id === p.id && r.tipo === tipo)

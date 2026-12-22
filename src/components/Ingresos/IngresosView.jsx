@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { UserPlus, GraduationCap, UserMinus, Send } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
-import { personasDe, pendientes } from '../../lib/enviosIngreso'
+import { personasDe, pendientes, egresoDe } from '../../lib/enviosIngreso'
 import EnviosIngreso from './EnviosIngreso'
 import IngresosTable from './IngresosTable'
 import EgresosTable from './EgresosTable'
@@ -24,13 +24,14 @@ export default function IngresosView() {
   const [envios, setEnvios] = useState(null) // { ingresos, registros, archivos, error }
 
   const cargarEnvios = useCallback(async () => {
-    const [i, r, a] = await Promise.all([
+    const [i, r, a, e] = await Promise.all([
       supabase.from('ingresos').select('*').in('year', [year, year - 1]),
       supabase.from('ingreso_envios').select('*'),
       supabase.from('ingreso_archivos').select('*').order('created_at'),
+      supabase.from('egresos').select('*'),
     ])
-    const err = i.error || r.error || a.error
-    setEnvios({ ingresos: i.data || [], registros: r.data || [], archivos: a.data || [], error: err?.message })
+    const err = i.error || r.error || a.error || e.error
+    setEnvios({ ingresos: (i.data || []).map((p) => ({ ...p, egreso: egresoDe(e.data || [], p) })), registros: r.data || [], archivos: a.data || [], error: err?.message })
   }, [year])
   // Se vuelve a leer al cambiar de pestaña, por si se tocó la tabla de ingresos
   useEffect(() => { const t = setTimeout(cargarEnvios, 0); return () => clearTimeout(t) }, [cargarEnvios, activeTab])
@@ -71,7 +72,7 @@ export default function IngresosView() {
       {activeTab === 'egresos'
         ? <EgresosTable year={year} />
         : activeTab === 'envios' ? <EnviosIngreso datos={envios} personas={personas} year={year} recargar={cargarEnvios} />
-        : <IngresosTable tipo={activeTab} year={year} />}
+        : <IngresosTable tipo={activeTab} year={year} onDesvincular={cargarEnvios} />}
     </div>
   )
 }

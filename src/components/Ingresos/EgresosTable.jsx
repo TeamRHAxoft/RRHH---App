@@ -6,9 +6,10 @@ import { EGRESO_COLUMNS, TIPOS_EGRESO, asColumns } from '../../lib/columns'
 import { BoolCell, DateCell, TextCell, SelectCell } from '../common/TableCells'
 import ExportButtons from '../common/ExportButtons'
 
-function AddEgresoPanel({ year, onClose, onAdded }) {
+// Con `inicial` viene de un ingreso: ya trae los datos de la persona y pide fecha y tipo
+export function AddEgresoPanel({ year, inicial, onClose, onAdded }) {
   const [form, setForm] = useState({
-    nombre_apellido: '', area: '', puesto: '', fecha_ingreso: '', fecha_egreso: '', tipo_egreso: '', motivo: '',
+    nombre_apellido: '', area: '', puesto: '', fecha_ingreso: '', fecha_egreso: '', tipo_egreso: '', motivo: '', ...inicial,
   })
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -20,6 +21,7 @@ function AddEgresoPanel({ year, onClose, onAdded }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault()
+    if (form.fecha_ingreso && form.fecha_egreso && form.fecha_egreso < form.fecha_ingreso) { setError('La fecha de egreso no puede ser anterior a la de ingreso.'); return }
     setLoading(true)
     const { error: err } = await supabase.from('egresos').insert([{
       ...form,
@@ -33,14 +35,14 @@ function AddEgresoPanel({ year, onClose, onAdded }) {
     }])
     setLoading(false)
     if (err) { setError(err.message); return }
-    onAdded()
+    onAdded(form)
   }
 
   return (
     <div className="bg-white rounded-xl border border-line border-t-4 border-t-brand-500">
       <div className="flex items-center justify-between px-4 py-3 border-b border-line">
-        <h3 className="font-semibold text-gray-800">Nuevo egreso</h3>
-        <button onClick={onClose} className="text-gray-400 hover:text-gray-600"><X className="w-5 h-5" /></button>
+        <h3 className="font-semibold text-gray-800">{inicial ? `Desvincular a ${inicial.nombre_apellido}` : 'Nuevo egreso'}</h3>
+        <button onClick={onClose} aria-label="Cerrar" className="text-gray-400 hover:text-gray-600"><X className="w-5 h-5" /></button>
       </div>
       <form onSubmit={handleSubmit} className="p-4 space-y-3">
         <div>
@@ -65,13 +67,13 @@ function AddEgresoPanel({ year, onClose, onAdded }) {
             <input type="date" value={form.fecha_ingreso} onChange={set('fecha_ingreso')} className={input} />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Fecha de egreso</label>
-            <input type="date" value={form.fecha_egreso} onChange={set('fecha_egreso')} className={input} />
+            <label className="block text-sm font-medium text-gray-700 mb-1">Fecha de egreso{inicial && ' *'}</label>
+            <input type="date" required={!!inicial} aria-label="Fecha de egreso" value={form.fecha_egreso} onChange={set('fecha_egreso')} className={input} />
           </div>
         </div>
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Tipo de egreso</label>
-          <select value={form.tipo_egreso} onChange={set('tipo_egreso')} className={input}>
+          <label className="block text-sm font-medium text-gray-700 mb-1">Tipo de egreso{inicial && ' *'}</label>
+          <select required={!!inicial} aria-label="Tipo de egreso" value={form.tipo_egreso} onChange={set('tipo_egreso')} className={input}>
             <option value="">—</option>{TIPOS_EGRESO.map((o) => <option key={o}>{o}</option>)}
           </select>
         </div>
@@ -83,7 +85,7 @@ function AddEgresoPanel({ year, onClose, onAdded }) {
         <div className="flex gap-3 pt-1">
           <button type="button" onClick={onClose} className="flex-1 border border-gray-300 text-gray-700 rounded-lg py-2 text-sm hover:bg-gray-50">Cancelar</button>
           <button type="submit" disabled={loading} className="flex-1 bg-brand-600 hover:bg-brand-700 text-white rounded-lg py-2 text-sm font-medium disabled:opacity-50">
-            {loading ? 'Guardando...' : 'Agregar'}
+            {loading ? 'Guardando...' : inicial ? 'Desvincular' : 'Agregar'}
           </button>
         </div>
       </form>
