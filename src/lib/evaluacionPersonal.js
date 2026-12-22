@@ -167,8 +167,9 @@ export async function bajarPdfEvaluacion(ev, competencias) {
     [[mostrar(r.notaObjetivos), mostrar(r.notaCompetencias), mostrar(r.ajuste), mostrar(r.final), r.resultado || 'Incompleta']])
   const sobre = autoObjetivos(a)
   if (sobre.length) tabla(`Autoevaluación${a.sobre ? ` sobre la ${a.sobre.nombre}` : ''}`, ['Objetivo anterior', 'Líder (anterior)', 'Autoeval.', 'Comentario'], sobre.map((o) => [o.nombre, o.anterior ?? '—', o.puntaje || '—', o.comentario || '']))
-  const textos = [...autoPlan(a).map((p) => [`Plan anterior: ${p.nombre}`, p.comentario]), ['Logros del año', a.logros], ['Qué quiere mejorar', a.mejoras], ['Qué necesita del líder o de la empresa', a.necesita], ['Comentarios finales del colaborador', a.comentarios_finales]].filter(([, t]) => t?.trim())
-  if (textos.length) tabla('En palabras del colaborador', null, textos)
+  const textos = [...autoPlan(a).map((p) => [`Plan anterior: ${p.nombre}`, p.comentario]), ['Logros', a.logros], ['Qué quiere mejorar', a.mejoras], ['Qué necesita del líder o de la empresa', a.necesita]].filter(([, t]) => t?.trim())
+  if (textos.length) tabla(sobre.length ? null : 'Autoevaluación', null, textos, { columnStyles: { 0: { cellWidth: 170 } } })
+  if (a.comentarios_finales?.trim()) tabla('Comentarios finales del colaborador', null, [[a.comentarios_finales]])
 
   if (y > H - 110) { doc.addPage(); y = 40 }
   y += 50
