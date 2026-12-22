@@ -229,7 +229,7 @@ export default function EnviosIngreso({ datos, personas, year, recargar }) {
         <h2 className="font-bold text-ink">Envíos por persona</h2>
         <p className="text-sm text-ink-2 mb-3">Tocá un recuadro para mandarlo o registrar la respuesta. En amarillo, lo que hay que enviar; en rojo, lo que se pasó de fecha.</p>
         <div className="bg-white rounded-xl border border-line overflow-x-auto">
-          <table className="w-full text-sm" style={{ minWidth: 1180 }}>
+          <table className="w-full text-sm" style={{ minWidth: 960 }}>
             <thead><tr className="text-left text-xs">{['Persona', ...ENVIOS.map((e) => e.titulo)].map((t) => <th key={t} className="px-3 py-2 bg-blue-600 text-white font-semibold">{t}</th>)}</tr></thead>
             <tbody>
               {!personas.length ? <tr><td colSpan={6} className="text-center text-ink-2 py-10">No hay ingresos de {year}. Se agregan en la pestaña Ingresos o Academia.</td></tr>
@@ -242,7 +242,7 @@ export default function EnviosIngreso({ datos, personas, year, recargar }) {
                       const s = situacion(p, e.id, registroDe(datos.registros, p, e.id))
                       const [clase, Icono] = ESTILO[s.clave]
                       return (
-                        <td key={e.id} className="px-3 py-3 w-[17%]">
+                        <td key={e.id} className="px-3 py-3 w-[17%] !px-2">
                           <button onClick={() => setAbierto({ persona: p, envio: e })} aria-label={`${e.titulo} de ${p.nombre_apellido}: ${s.texto}`} className={`w-full flex items-start gap-2 text-left text-xs font-medium rounded-lg border px-3 py-2 hover:shadow ${clase}`}>
                             <Icono className="w-4 h-4 shrink-0" />{s.texto}
                           </button>
