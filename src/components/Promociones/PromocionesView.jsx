@@ -130,29 +130,29 @@ function MetricCard({ label, value, color }) {
   )
 }
 
-function exportCSV(rows, year) {
-  const headers = [
-    'Nombre y apellido','Área anterior','Puesto anterior','Líder anterior',
-    'Fecha ingreso nuevo puesto','Área actual','Puesto actual','Líder actual',
-    'Entrevista status (90 días)','¿Entrevista hecha?','Fecha consulta período de prueba',
-    '¿Consulta enviada?','¿Pasó período de prueba?','Renuncia','Despido',
-  ]
-  const bool = (v) => v === true ? 'Sí' : v === false ? 'No' : ''
-  const csvRows = rows.map((r) => [
-    r.nombre_apellido, r.area_anterior, r.puesto_anterior, r.lider_anterior,
-    r.fecha_nuevo_puesto || '', r.area_actual, r.puesto_actual, r.lider_actual,
-    r.entrevista_status_90dias || '', bool(r.entrevista_status_hecha),
-    r.fecha_envio_consulta_prueba || '', bool(r.consulta_prueba_enviada),
-    bool(r.paso_periodo_prueba), bool(r.renuncia), bool(r.despido),
-  ].map((v) => `"${(v || '').toString().replace(/"/g, '""')}"`).join(','))
-  const csv = [headers.join(','), ...csvRows].join('\n')
-  const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8;' })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = `promociones_internas_${year}.csv`
-  a.click()
-  URL.revokeObjectURL(url)
+const COLUMNAS_REPORTE = [
+  { key: 'nombre_apellido', header: 'Nombre y apellido' },
+  { key: 'area_anterior', header: 'Área anterior' },
+  { key: 'puesto_anterior', header: 'Puesto anterior' },
+  { key: 'lider_anterior', header: 'Líder anterior' },
+  { key: 'fecha_nuevo_puesto', header: 'Fecha ingreso nuevo puesto' },
+  { key: 'area_actual', header: 'Área actual' },
+  { key: 'puesto_actual', header: 'Puesto actual' },
+  { key: 'lider_actual', header: 'Líder actual' },
+  { key: 'entrevista_status_90dias', header: 'Entrevista status (90 días)' },
+  { key: 'entrevista_status_hecha', header: '¿Entrevista hecha?' },
+  { key: 'fecha_envio_consulta_prueba', header: 'Fecha consulta período de prueba' },
+  { key: 'consulta_prueba_enviada', header: '¿Consulta enviada?' },
+  { key: 'paso_periodo_prueba', header: '¿Pasó período de prueba?' },
+  { key: 'renuncia', header: 'Renuncia' },
+  { key: 'despido', header: 'Despido' },
+]
+
+async function bajarExcel(rows, year) {
+  try {
+    const { exportExcel } = await import('../../lib/exporters')
+    await exportExcel({ fileName: `Promociones internas ${year}`, sheets: [{ name: 'Promociones internas', columns: COLUMNAS_REPORTE, rows }] })
+  } catch (e) { alert(`No se pudo descargar: ${e.message}`) }
 }
 
 function ReporteModal({ rows, year, onClose }) {
@@ -260,11 +260,11 @@ function ReporteModal({ rows, year, onClose }) {
         {/* Footer */}
         <div className="border-t p-4 flex-shrink-0">
           <button
-            onClick={() => exportCSV(rows, year)}
+            onClick={() => bajarExcel(rows, year)}
             className="flex items-center gap-2 bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors"
           >
             <Download className="w-4 h-4" />
-            Exportar CSV
+            Descargar Excel
           </button>
         </div>
       </div>

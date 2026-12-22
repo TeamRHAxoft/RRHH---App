@@ -3,11 +3,11 @@ import { supabase } from './supabase'
 
 export const ROLES = [
   { id: 'rrhh', nombre: 'RRHH', detalle: 'Ve y modifica toda la app, y da los accesos.' },
-  { id: 'lider', nombre: 'Líder', detalle: 'Completa las evaluaciones de su equipo. Ve Organigrama, Onboarding y Recursos.' },
-  { id: 'colaborador', nombre: 'Colaborador', detalle: 'Ve su evaluación, se autoevalúa y responde. Ve Organigrama, Onboarding y Recursos.' },
+  { id: 'lider', nombre: 'Líder', detalle: 'Completa las evaluaciones y los formularios de ingreso de su equipo. Ve Organigrama, Onboarding y Recursos.' },
+  { id: 'colaborador', nombre: 'Colaborador', detalle: 'Ve su evaluación, se autoevalúa y responde. Completa sus formularios. Ve Organigrama, Onboarding y Recursos.' },
 ]
-const PARA_TODOS = ['desempeno', 'onboarding', 'organigrama', 'recursos']
-export const solapasDe = (rol, tabs) => (rol === 'rrhh' ? tabs : tabs.filter((t) => PARA_TODOS.includes(t.id)))
+const PARA_TODOS = ['desempeno', 'formularios', 'onboarding', 'organigrama', 'recursos']
+export const solapasDe = (rol, tabs, otros) => (rol === 'rrhh' ? tabs : otros.filter((t) => PARA_TODOS.includes(t.id)))
 
 /** { rol, nombre } de quien está usando la app; rol null si no tiene acceso. */
 export async function cargarAcceso() {

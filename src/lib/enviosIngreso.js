@@ -96,7 +96,7 @@ export const pendientes = (personas, registros) => personas.reduce((n, p) => n
   + ENVIOS.filter((e) => aplica(p, e) && ['enviar', 'vencido'].includes(situacion(p, e.id, registroDe(registros, p, e.id)).clave)).length, 0)
 
 /** Abre el programa de mail con el texto listo. Los archivos los adjunta la persona: un sitio web no puede hacerlo. */
-export function enlaceMail(tipo, p, { mail, lider, enlaces = [] }) {
+export function enlaceMail(tipo, p, { mail, lider, enlaces = [], enApp }) {
   const alLider = ENVIOS.find((e) => e.id === tipo).para === 'lider'
   const f = p.fecha_estimada_ingreso?.slice(0, 10)
   const puesto = [p.puesto, p.area].filter(Boolean).join(', ')
@@ -115,5 +115,5 @@ export function enlaceMail(tipo, p, { mail, lider, enlaces = [] }) {
       `${quien} está por terminar su período de prueba${f ? `: ingresó el ${fecha(f)} y cumple 6 meses el ${fecha(masMeses(f, 6))}` : ''}.\n\nPor favor completá el formulario para confirmar si continúa en el puesto y devolvémelo ${f ? 'antes de esa fecha' : 'lo antes posible'}.`],
   }[tipo]
   const e = encodeURIComponent
-  return `mailto:${e(mail || '').replace('%40', '@')}?subject=${e(asunto)}&body=${e(`${saludo}\n\n${texto}${enlaces.length ? `\n\n${enlaces.join('\n')}` : ''}\n\nGracias,\nRecursos Humanos`.replace(/\n/g, '\r\n'))}`
+  return `mailto:${e(mail || '').replace('%40', '@')}?subject=${e(asunto)}&body=${e(`${saludo}\n\n${texto}${enApp ? `\n\nSe completa en la app: ${enApp}\nEntrá con tu usuario y abrí «Formularios» en el menú.` : enlaces.length ? `\n\n${enlaces.join('\n')}` : ''}\n\nGracias,\nRecursos Humanos`.replace(/\n/g, '\r\n'))}`
 }

@@ -1,6 +1,8 @@
 // Descargas en Excel y PDF para cualquier listado de la app.
 // Las librerías se cargan solo cuando alguien descarga, así la app no se hace más pesada.
 
+import { ARRIBA, encabezar, encabezarHoja } from './encabezado'
+
 const BRAND = '1FA3DF'
 const BRAND_RGB = [31, 163, 223]
 const INK_RGB = [26, 39, 51]
@@ -63,16 +65,16 @@ export async function exportExcel({ fileName, sheets }) {
   wb.creator = 'TeamRH – Axoft'
   wb.created = new Date()
 
-  sheets.forEach(({ name, columns, rows, kpis }) => {
+  for (const { name, columns, rows, kpis } of sheets) {
     const ws = wb.addWorksheet(name.slice(0, 31).replace(/[\\/?*[\]:]/g, ''))
-    let startRow = 1
+    let startRow = 1 + await encabezarHoja(wb, ws, columns.length)
     if (kpis?.length) {
       kpis.forEach(({ label, value }) => {
         const r = ws.addRow([label, value])
         r.getCell(1).font = { bold: true }
       })
       ws.addRow([])
-      startRow = kpis.length + 2
+      startRow += kpis.length + 1
     }
     const header = ws.addRow(columns.map((c) => c.header))
     header.eachCell((cell) => {
@@ -89,7 +91,7 @@ export async function exportExcel({ fileName, sheets }) {
       ws.autoFilter = { from: { row: startRow, column: 1 }, to: { row: startRow, column: columns.length } }
       ws.views = [{ state: 'frozen', ySplit: startRow }]
     }
-  })
+  }
 
   const buffer = await wb.xlsx.writeBuffer()
   triggerDownload(new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `${safeFileName(fileName)}.xlsx`)
@@ -104,17 +106,6 @@ export async function exportPdf({ fileName, title, subtitle, sections }) {
   const doc = new jsPDF({ orientation: wide ? 'landscape' : 'portrait', unit: 'pt', format: 'a4' })
   const pageW = doc.internal.pageSize.getWidth()
   const margin = 36
-
-  // Encabezado: franja negra como la barra de la app
-  doc.setFillColor(0, 0, 0)
-  doc.rect(0, 0, pageW, 44, 'F')
-  doc.setTextColor(255, 255, 255)
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(12)
-  doc.text('TeamRH · Axoft Recursos Humanos', margin, 27)
-  doc.setFont('helvetica', 'normal')
-  doc.setFontSize(9)
-  doc.text(new Date().toLocaleDateString('es-AR'), pageW - margin, 27, { align: 'right' })
 
   let y = 76
   doc.setTextColor(...BRAND_RGB)
@@ -134,7 +125,7 @@ export async function exportPdf({ fileName, title, subtitle, sections }) {
   }
 
   sections.forEach(({ title: sectionTitle, kpis, columns, rows }) => {
-    if (y > doc.internal.pageSize.getHeight() - 100) { doc.addPage(); y = 50 }
+    if (y > doc.internal.pageSize.getHeight() - 100) { doc.addPage(); y = ARRIBA + 12 }
     if (sectionTitle) {
       doc.setTextColor(...INK_RGB)
       doc.setFont('helvetica', 'bold')
@@ -159,7 +150,7 @@ export async function exportPdf({ fileName, title, subtitle, sections }) {
     if (columns.length) {
       autoTable(doc, {
         startY: y,
-        margin: { left: margin, right: margin },
+        margin: { left: margin, right: margin, top: ARRIBA },
         head: [columns.map((c) => c.header)],
         body: rows.length ? rows.map((r) => columns.map((c) => String(formatValue(r[c.key]) ?? ''))) : [[{ content: 'Sin datos', colSpan: columns.length }]],
         styles: { fontSize: 8, cellPadding: 4, textColor: INK_RGB, lineColor: [212, 226, 239], lineWidth: 0.5 },
@@ -178,5 +169,6 @@ export async function exportPdf({ fileName, title, subtitle, sections }) {
     doc.text(`Página ${i} de ${pages}`, pageW - margin, doc.internal.pageSize.getHeight() - 18, { align: 'right' })
   }
 
+  await encabezar(doc, margin)
   doc.save(`${safeFileName(fileName)}.pdf`)
 }

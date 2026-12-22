@@ -1,5 +1,5 @@
 // Cada solapa del menú con su ícono y su color propio
-import { Home, Search, CalendarDays, UserCheck, ClipboardList, BookOpen, TrendingUp, FolderOpen, BarChart3, ShieldCheck, Thermometer, HandHeart, Network } from 'lucide-react'
+import { Home, Search, CalendarDays, UserCheck, ClipboardList, BookOpen, TrendingUp, FolderOpen, BarChart3, ShieldCheck, Thermometer, HandHeart, Network, FileText } from 'lucide-react'
 
 export const SECCIONES = {
   home: { label: 'Inicio', icon: Home, color: '#1FA3DF' },
@@ -15,12 +15,18 @@ export const SECCIONES = {
   eventos: { label: 'Eventos y donaciones', icon: HandHeart, color: '#EC4899' },
   iso: { label: 'ISO', icon: ShieldCheck, color: '#2563EB' },
   recursos: { label: 'Recursos', icon: FolderOpen, color: '#64748B' },
+  formularios: { label: 'Formularios', icon: FileText, color: '#0B7FB8' },
 }
+
+// Solo para líderes y colaboradores: RRHH los maneja en Ingresos → Envíos
+const SOLO_OTROS = ['formularios']
 
 // Inicio y Semana van primero; el resto del menú se ordena solo por abecedario
 const PRIMERAS = ['home', 'weekly']
-export const TABS = [
+const ordenadas = [
   ...PRIMERAS,
   ...Object.keys(SECCIONES).filter((id) => !PRIMERAS.includes(id))
     .sort((x, y) => SECCIONES[x].label.localeCompare(SECCIONES[y].label, 'es', { sensitivity: 'base' })),
 ].map((id) => ({ id, ...SECCIONES[id] }))
+export const TABS = ordenadas.filter((t) => !SOLO_OTROS.includes(t.id))
+export const TABS_OTROS = ordenadas

@@ -1,5 +1,7 @@
 // Evaluación de desempeño por persona (Formulario F-XX): cálculo del puntaje, estados y PDF.
 
+import { ARRIBA, encabezar } from './encabezado.js'
+
 export const ESCALA = [
   { nota: 1, titulo: 'Baja', detalle: 'No presenta las condiciones mínimas requeridas para el puesto' },
   { nota: 2, titulo: '', detalle: 'Desempeño por debajo de la media esperable' },
@@ -123,28 +125,24 @@ export const fechaCorta = (f) => (f ? f.slice(0, 10).split('-').reverse().join('
 export async function bajarPdfEvaluacion(ev, competencias) {
   const [{ jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')])
   const doc = new jsPDF({ unit: 'pt', format: 'a4' })
-  const W = doc.internal.pageSize.getWidth()
   const H = doc.internal.pageSize.getHeight()
   const M = 40
   const l = ev.datos_lider || {}
   const a = ev.datos_auto || {}
   const r = calcular(l, competencias)
 
-  doc.setFillColor(0, 0, 0); doc.rect(0, 0, W, 44, 'F')
-  doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(12)
-  doc.text('TeamRH · Axoft Recursos Humanos', M, 27)
-  doc.setTextColor(31, 163, 223); doc.setFontSize(18)
+  doc.setTextColor(31, 163, 223); doc.setFont('helvetica', 'bold'); doc.setFontSize(18)
   doc.text(nombreEvaluacion(ev), M, 76)
 
   let y = 90
   const tabla = (titulo, head, body, extra = {}) => {
-    if (y > H - 110) { doc.addPage(); y = 40 }
+    if (y > H - 110) { doc.addPage(); y = ARRIBA }
     if (titulo) {
       doc.setTextColor(26, 39, 51); doc.setFont('helvetica', 'bold'); doc.setFontSize(12)
       doc.text(titulo, M, y + 14); y += 20
     }
     autoTable(doc, {
-      startY: y, margin: { left: M, right: M }, head: head ? [head] : undefined, body,
+      startY: y, margin: { left: M, right: M, top: ARRIBA }, head: head ? [head] : undefined, body,
       styles: { fontSize: 8.5, cellPadding: 4, textColor: [26, 39, 51], lineColor: [212, 226, 239], lineWidth: 0.5 },
       headStyles: { fillColor: [31, 163, 223], textColor: 255 }, theme: 'grid', ...extra,
     })
@@ -185,10 +183,11 @@ export async function bajarPdfEvaluacion(ev, competencias) {
 
   // Nombre y apellido en lugar de la firma a mano. Dice lo que quedó registrado en la app, no "firmado":
   // hasta que cada uno entre con su cuenta, lo carga RRHH.
-  if (y > H - 130) { doc.addPage(); y = 40 }
+  if (y > H - 130) { doc.addPage(); y = ARRIBA }
   tabla('Conformidad', ['', 'Nombre y apellido', 'Estado'], [
     ['Líder', ev.lider || 'Falta cargar el líder', ev.lider_lista ? `Evaluación completada${l.completada_el ? ` el ${fechaCorta(l.completada_el)}` : ''}` : 'Pendiente'],
     ['Colaborador', ev.colaborador, a.comentarios_finales?.trim() ? `Respondió al feedback${fechaRespuesta(ev) ? ` el ${fechaCorta(fechaRespuesta(ev))}` : ''}` : 'Pendiente'],
   ])
+  await encabezar(doc, M)
   doc.save(`Evaluacion_${esPrueba(ev) ? 'periodo_de_prueba_' : ''}${ev.year}_${ev.colaborador.replace(/[^\p{L}\p{N}]+/gu, '_')}.pdf`)
 }

@@ -16,9 +16,10 @@ import EventosView from './components/Eventos/EventosView'
 import OrganigramaView from './components/Organigrama/OrganigramaView'
 import ReportesGeneralView from './components/Reportes/ReportesView'
 import PedirTurno from './components/Turnos/PedirTurno'
-import { TABS } from './lib/secciones'
+import { TABS, TABS_OTROS } from './lib/secciones'
 import { tenue } from './lib/colores'
 import MisEvaluaciones from './components/Desempeno/MisEvaluaciones'
+import MisFormularios from './components/Ingresos/MisFormularios'
 import { cargarAcceso, solapasDe } from './lib/accesos'
 import ListasProvider from './components/common/ListasProvider'
 import { PanelLeftClose, PanelLeftOpen } from 'lucide-react'
@@ -94,7 +95,7 @@ function AppInterna() {
   if (!acceso.rol) return <SinAcceso error={acceso.error} email={userEmail} />
 
   const esRrhh = acceso.rol === 'rrhh'
-  const tabs = solapasDe(acceso.rol, TABS)
+  const tabs = solapasDe(acceso.rol, TABS, TABS_OTROS)
   const Listas = esRrhh ? ListasProvider : Fragment // los desplegables editables son de RRHH
 
   return (
@@ -161,6 +162,7 @@ function AppInterna() {
         {activeTab === 'recursos' && <RecursosView user={session.user} />}
         </>) : (<>
         {activeTab === 'desempeno' && <MisEvaluaciones acceso={acceso} />}
+        {activeTab === 'formularios' && <MisFormularios />}
         {activeTab === 'onboarding' && <OnboardingView soloLectura />}
         {activeTab === 'organigrama' && <OrganigramaView soloLectura />}
         {activeTab === 'recursos' && <RecursosView user={session.user} soloLectura />}

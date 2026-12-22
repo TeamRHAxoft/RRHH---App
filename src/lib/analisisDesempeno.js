@@ -1,5 +1,6 @@
 // Análisis de las evaluaciones por persona: qué está bien y qué hay que mejorar, por equipo (líder) y en general.
 // Se calcula con las notas cargadas; no se manda nada afuera.
+import { ARRIBA, encabezar } from './encabezado.js'
 import { calcular, competenciasDe, objetivosConTexto, mismaPersona, normalizar, esPrueba, mostrar } from './evaluacionPersonal.js'
 
 export const CRITERIO = 'Positivo: promedio de 4 o más. A mejorar: promedio menor a 3, o al menos un tercio de las personas con nota 1 o 2.'
@@ -120,13 +121,13 @@ export async function bajarPdfAnalisis({ year, comparar, secciones, equipos }) {
   const AZUL = [31, 163, 223]
   let y = 0
   const tabla = (titulo, head, body, extra = {}) => {
-    if (y > H - 110) { doc.addPage(); y = 40 }
+    if (y > H - 110) { doc.addPage(); y = ARRIBA }
     if (titulo) {
       doc.setTextColor(...TINTA); doc.setFont('helvetica', 'bold'); doc.setFontSize(12)
       doc.text(titulo, M, y + 14); y += 20
     }
     autoTable(doc, {
-      startY: y, margin: { left: M, right: M, top: 40, bottom: 40 }, head: head ? [head] : undefined, body, theme: 'grid',
+      startY: y, margin: { left: M, right: M, top: ARRIBA, bottom: 40 }, head: head ? [head] : undefined, body, theme: 'grid',
       styles: { fontSize: 8.5, cellPadding: 4, textColor: TINTA, lineColor: [212, 226, 239], lineWidth: 0.5 },
       headStyles: { fillColor: AZUL, textColor: 255 }, ...extra,
     })
@@ -137,10 +138,7 @@ export async function bajarPdfAnalisis({ year, comparar, secciones, equipos }) {
 
   secciones.forEach(({ titulo, a, esGeneral }, i) => {
     if (i) doc.addPage()
-    doc.setFillColor(0, 0, 0); doc.rect(0, 0, W, 44, 'F')
-    doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(12)
-    doc.text('TeamRH · Axoft Recursos Humanos', M, 27)
-    doc.setTextColor(...AZUL); doc.setFontSize(18)
+    doc.setTextColor(...AZUL); doc.setFont('helvetica', 'bold'); doc.setFontSize(18)
     const lineas = doc.splitTextToSize(titulo, W - 2 * M)
     doc.text(lineas, M, 76)
     y = 76 + (lineas.length - 1) * 21 + 16
@@ -177,7 +175,7 @@ export async function bajarPdfAnalisis({ year, comparar, secciones, equipos }) {
       if (a.comentarios.length) tabla('Lo que escribió el líder', ['Persona', 'Comentarios', 'Resumen cualitativo'], a.comentarios.map((c) => [c.persona, c.comentarios, c.resumen]))
       if (a.pedidos.length) tabla('Lo que dijeron los colaboradores (autoevaluación)', ['Persona', 'Qué quiere mejorar', 'Qué necesita'], a.pedidos.map((p) => [p.persona, p.mejoras, p.necesita]))
     }
-    if (y > H - 50) { doc.addPage(); y = 40 }
+    if (y > H - 50) { doc.addPage(); y = ARRIBA }
     doc.setTextColor(100, 116, 130); doc.setFont('helvetica', 'normal'); doc.setFontSize(8)
     doc.text(doc.splitTextToSize(CRITERIO, W - 2 * M), M, y + 6)
   })
@@ -186,5 +184,6 @@ export async function bajarPdfAnalisis({ year, comparar, secciones, equipos }) {
     doc.setPage(i); doc.setFontSize(8); doc.setTextColor(138, 155, 170)
     doc.text(`Página ${i} de ${paginas}`, W - M, H - 18, { align: 'right' })
   }
+  await encabezar(doc, M)
   doc.save(`Analisis_desempeno_${year}_${secciones[0].archivo.replace(/[^\p{L}\p{N}]+/gu, '_')}.pdf`)
 }

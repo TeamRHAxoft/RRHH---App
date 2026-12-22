@@ -1,5 +1,7 @@
 // Cálculos y descargas del Reporte de Evaluación de Desempeño.
 
+import { ARRIBA, encabezar } from './encabezado'
+
 export const ESTADOS = [
   { clave: 'COMPLETO', etiqueta: 'Completo', color: '#0aac23' },
   { clave: 'EN PROCESO', etiqueta: 'En proceso', color: '#fbb315' },
@@ -132,15 +134,6 @@ export async function bajarPdf(year, r, anios) {
   const GRIS = [100, 116, 130]
   const LINEA = [212, 226, 239]
 
-  // Encabezado como la barra de la app
-  doc.setFillColor(0, 0, 0)
-  doc.rect(0, 0, W, 44, 'F')
-  doc.setTextColor(255, 255, 255)
-  doc.setFont('helvetica', 'bold'); doc.setFontSize(12)
-  doc.text('TeamRH · Axoft Recursos Humanos', M, 27)
-  doc.setFont('helvetica', 'normal'); doc.setFontSize(9)
-  doc.text(new Date().toLocaleDateString('es-AR'), W - M, 27, { align: 'right' })
-
   let y = 80
   doc.setTextColor(...hexARgb(COLOR_AVANCE))
   doc.setFont('helvetica', 'bold'); doc.setFontSize(20)
@@ -171,7 +164,7 @@ export async function bajarPdf(year, r, anios) {
   y += 86
 
   const subtitulo = (t, nota) => {
-    if (y > H - 140) { doc.addPage(); y = 50 }
+    if (y > H - 140) { doc.addPage(); y = ARRIBA + 12 }
     doc.setTextColor(...TINTA); doc.setFont('helvetica', 'bold'); doc.setFontSize(13)
     doc.text(t, M, y)
     if (nota) { doc.setTextColor(...GRIS); doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.text(nota, M, y + 12) }
@@ -183,7 +176,7 @@ export async function bajarPdf(year, r, anios) {
   const etiquetaW = 110
   const barraW = W - 2 * M - etiquetaW - 90
   r.porArea.forEach((a) => {
-    if (y > H - 60) { doc.addPage(); y = 50 }
+    if (y > H - 60) { doc.addPage(); y = ARRIBA + 12 }
     doc.setTextColor(...TINTA); doc.setFont('helvetica', 'normal'); doc.setFontSize(9)
     doc.text(a.area, M, y + 9)
     doc.setFillColor(238, 242, 246)
@@ -209,7 +202,7 @@ export async function bajarPdf(year, r, anios) {
   y += 14
   const maxEquipos = Math.max(...r.porArea.map((a) => a.equipos), 1)
   r.porArea.forEach((a) => {
-    if (y > H - 60) { doc.addPage(); y = 50 }
+    if (y > H - 60) { doc.addPage(); y = ARRIBA + 12 }
     doc.setTextColor(...TINTA); doc.setFontSize(9)
     doc.text(a.area, M, y + 9)
     let x = M + etiquetaW
@@ -232,7 +225,7 @@ export async function bajarPdf(year, r, anios) {
   subtitulo('Comparación entre años', anios.length < 2 ? 'Cuando haya datos de otro año, la comparación aparece acá.' : '% de avance de cada año.')
   if (anios.length >= 2) {
     anios.forEach((a) => {
-      if (y > H - 60) { doc.addPage(); y = 50 }
+      if (y > H - 60) { doc.addPage(); y = ARRIBA + 12 }
       doc.setTextColor(...TINTA); doc.setFontSize(9); doc.text(a.year, M, y + 9)
       doc.setFillColor(238, 242, 246); doc.roundedRect(M + etiquetaW, y, barraW, 12, 3, 3, 'F')
       if (a.pct) { doc.setFillColor(...hexARgb(COLOR_AVANCE)); doc.roundedRect(M + etiquetaW, y, Math.max((barraW * a.pct) / 100, 4), 12, 3, 3, 'F') }
@@ -246,7 +239,7 @@ export async function bajarPdf(year, r, anios) {
   subtitulo('Equipos que faltan terminar', `${r.pendientes.length} de ${r.equipos} equipos todavía no están completos.`)
   autoTable(doc, {
     startY: y,
-    margin: { left: M, right: M },
+    margin: { left: M, right: M, top: ARRIBA },
     head: [['Área', 'Equipo', 'Estado', 'Faltan', 'Eval. subidas', 'Feedback', 'Eval. faltante']],
     body: r.pendientes.length
       ? r.pendientes.map((p) => [p.area, p.equipo, p.estado, p.faltan ?? '—', siNo(p.evaluaciones_subidas), siNo(p.feedback_colaboradores), p.evaluacion_faltante])
@@ -262,5 +255,6 @@ export async function bajarPdf(year, r, anios) {
     doc.setFontSize(8); doc.setTextColor(138, 155, 170)
     doc.text(`Página ${i} de ${paginas}`, W - M, H - 18, { align: 'right' })
   }
+  await encabezar(doc, M)
   doc.save(`Reporte_de_desempeno_${year}.pdf`)
 }

@@ -1,7 +1,10 @@
 import { useState } from 'react'
 import { supabase } from '../../lib/supabase'
-import { Upload, Download, Trash2, X, Mail, Check, Clock, AlertTriangle, Send, Minus, Link2 } from 'lucide-react'
+import { Upload, Download, Trash2, X, Mail, Check, Clock, AlertTriangle, Send, Minus, Link2, ListChecks, ClipboardCheck, FileText } from 'lucide-react'
 import { fileIcon, formatSize, safeName } from '../../lib/files'
+import { autocompletar, bajarPdfFormulario } from '../../lib/formularios'
+import ArmarFormulario from './ArmarFormulario'
+import CompletarFormulario from './CompletarFormulario'
 import { ENVIOS, aplica, situacion, datosDe, registroDe, enlaceMail, hoy, fecha } from '../../lib/enviosIngreso'
 
 const BUCKET = 'recursos'
@@ -42,7 +45,8 @@ function Archivo({ a, onBorrar }) {
   )
 }
 
-function Plantillas({ envio, archivos, recargar }) {
+function Plantillas({ envio, archivos, formularios, recargar, onArmar }) {
+  const formulario = formularios?.find((f) => f.tipo === envio.id)
   const [subiendo, setSubiendo] = useState(false)
   const [enlace, setEnlace] = useState(null) // null = cerrado
   const [error, setError] = useState('')
@@ -80,7 +84,11 @@ function Plantillas({ envio, archivos, recargar }) {
   return (
     <section className="bg-white rounded-xl border border-line p-4 flex flex-col gap-3">
       <div><h3 className="font-bold text-ink">{envio.titulo}</h3><p className="text-xs text-ink-2">{envio.cuando}</p></div>
-      {archivos.length ? <ul className="space-y-2">{archivos.map((a) => <Archivo key={a.id} a={a} onBorrar={() => borrar(a)} />)}</ul> : <p className="text-sm text-ink-2">Todavía no hay archivo ni enlace.</p>}
+      {envio.responde && (formularios
+        ? <button onClick={onArmar} className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-sm font-semibold ${formulario ? 'bg-green-50 text-green-800 border border-green-200 hover:bg-green-100' : 'bg-brand-600 text-white hover:bg-brand-700'}`}>
+          <ListChecks className="w-4 h-4" />{formulario ? `Formulario en la app: ${formulario.campos.filter((c) => c.tipo !== 'titulo').length} preguntas` : 'Armar el formulario en la app'}</button>
+        : <p className="text-xs text-ink-2">Para armar el formulario en la app falta correr formularios_ingreso.sql.</p>)}
+      {archivos.length ? <ul className="space-y-2">{archivos.map((a) => <Archivo key={a.id} a={a} onBorrar={() => borrar(a)} />)}</ul> : !formulario && <p className="text-sm text-ink-2">Todavía no hay archivo ni enlace.</p>}
       {error && <p className="text-xs text-red-600">{error}</p>}
       {envio.responde && (enlace === null
         ? <button onClick={() => setEnlace('')} className="mt-auto text-sm font-semibold text-brand-600 hover:text-brand-700 flex items-center justify-center gap-1.5"><Link2 className="w-4 h-4" />Usar un enlace a un formulario</button>
@@ -93,7 +101,8 @@ function Plantillas({ envio, archivos, recargar }) {
   )
 }
 
-function EnvioModal({ persona, envio, registro, archivos, onClose, recargar }) {
+function EnvioModal({ persona, envio, registro, archivos, conFormulario, tieneAcceso, onFormulario, onClose, recargar }) {
+  const terminado = !!registro?.formulario?.terminado
   const alLider = envio.para === 'lider'
   const prueba = envio.id === 'prueba'
   const enlaces = archivos.filter((a) => a.enlace).map((a) => a.enlace)
@@ -124,7 +133,9 @@ function EnvioModal({ persona, envio, registro, archivos, onClose, recargar }) {
     let ruta = null
     try {
       if (archivo) ruta = await subir(archivo, persona.id)
-      const datos = { enviado_el: f.enviado ? f.enviadoEl : null, recibido_el: f.respondio ? f.recibidoEl : null, ...(ruta && { file_path: ruta, file_nombre: archivo.name }) }
+      const datos = { enviado_el: f.enviado ? f.enviadoEl : null, recibido_el: f.respondio ? f.recibidoEl : null, ...(ruta && { file_path: ruta, file_nombre: archivo.name }),
+        // Si se desmarca la respuesta, el formulario de la app vuelve a quedar abierto
+        ...(terminado && !f.respondio && { formulario: { ...registro.formulario, terminado: false } }) }
       const { error: err } = registro
         ? await supabase.from('ingreso_envios').update(datos).eq('id', registro.id)
         : await supabase.from('ingreso_envios').insert([{ ...datos, ingreso_id: persona.id, tipo: envio.id }])
@@ -164,8 +175,12 @@ function EnvioModal({ persona, envio, registro, archivos, onClose, recargar }) {
         </div>
         <form onSubmit={guardar} className="p-5 space-y-5">
           <div className="space-y-2">
-            {paso(1, hayArchivo || !enlaces.length ? 'Descargá el archivo' : 'Revisá el formulario')}
-            {archivos.length ? <ul className="space-y-2">{archivos.map((a) => <Archivo key={a.id} a={a} />)}</ul>
+            {paso(1, conFormulario ? 'Formulario en la app' : hayArchivo || !enlaces.length ? 'Descargá el archivo' : 'Revisá el formulario')}
+            {conFormulario && <button type="button" onClick={onFormulario} className="flex items-center gap-1.5 border border-brand-600 text-brand-600 hover:bg-brand-50 text-sm font-medium px-4 py-2 rounded-lg">
+              {terminado ? <FileText className="w-4 h-4" /> : <ClipboardCheck className="w-4 h-4" />}{terminado ? 'Ver respuestas y descargar PDF' : registro?.formulario ? 'Seguir el borrador' : 'Ver o completar el formulario'}</button>}
+            {conFormulario && !terminado && !tieneAcceso(envio.para, alLider ? form.lider : persona.nombre_apellido, form.mail)
+              && <p className="text-sm text-yellow-800 bg-yellow-50 rounded-lg px-3 py-2">{alLider ? form.lider || 'El líder' : persona.nombre_apellido} todavía no tiene acceso{alLider ? ' de Líder' : ''} a la app con ese nombre o mail. Dáselo desde el ícono Accesos, o completalo vos.</p>}
+            {conFormulario && !archivos.length ? null : archivos.length ? <ul className="space-y-2">{archivos.map((a) => <Archivo key={a.id} a={a} />)}</ul>
               : <p className="text-sm text-yellow-800 bg-yellow-50 rounded-lg px-3 py-2">Todavía no hay archivo ni enlace. Se carga una sola vez, arriba en «{envio.titulo}».</p>}
           </div>
           <div className="space-y-2">
@@ -174,8 +189,8 @@ function EnvioModal({ persona, envio, registro, archivos, onClose, recargar }) {
               {alLider && <label className="text-sm font-medium text-gray-700">Líder<input value={form.lider} maxLength={200} onChange={(e) => set({ lider: e.target.value })} className={`${input} mt-1`} /></label>}
               <label className="text-sm font-medium text-gray-700">{alLider ? 'Mail del líder' : 'Mail del colaborador'}<input type="email" value={form.mail} maxLength={200} onChange={(e) => set({ mail: e.target.value })} className={`${input} mt-1`} /></label>
             </div>
-            <a href={enlaceMail(envio.id, persona, { mail: form.mail.trim(), lider: form.lider.trim(), enlaces })} className="inline-flex items-center gap-1.5 bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium px-4 py-2 rounded-lg"><Mail className="w-4 h-4" />Abrir mail con el texto listo</a>
-            <p className="text-xs text-ink-2">Se abre tu programa de mail. {enlaces.length > 0 && 'El enlace al formulario ya va en el texto. '}{hayArchivo && 'Adjuntá ahí el archivo que descargaste.'}</p>
+            <a href={enlaceMail(envio.id, persona, { mail: form.mail.trim(), lider: form.lider.trim(), enlaces, enApp: conFormulario && window.location.origin })} className="inline-flex items-center gap-1.5 bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium px-4 py-2 rounded-lg"><Mail className="w-4 h-4" />Abrir mail con el texto listo</a>
+            <p className="text-xs text-ink-2">Se abre tu programa de mail. {(conFormulario || enlaces.length > 0) && 'El enlace al formulario ya va en el texto. '}{conFormulario && `${alLider ? 'El líder' : 'El colaborador'} lo ve en la app cuando marcás abajo que lo enviaste. `}{hayArchivo && !conFormulario && 'Adjuntá ahí el archivo que descargaste.'}</p>
           </div>
           <div className="space-y-2">
             {paso(3, 'Dejalo registrado')}
@@ -191,7 +206,7 @@ function EnvioModal({ persona, envio, registro, archivos, onClose, recargar }) {
             )}
             {prueba && form.respondio && (
               <label className="block text-sm font-medium text-gray-700">¿Confirma el puesto?
-                <select value={form.confirma} onChange={(e) => set({ confirma: e.target.value })} className={`${input} mt-1`}><option value="">— Seleccionar —</option><option value="si">Sí, continúa</option><option value="no">No pasó el período de prueba</option></select>
+                <select value={form.confirma} disabled={terminado} onChange={(e) => set({ confirma: e.target.value })} className={`${input} mt-1`}><option value="">— Seleccionar —</option><option value="si">Sí, continúa</option><option value="no">No pasó el período de prueba</option></select>
               </label>
             )}
             {envio.responde && (form.respondio || registro?.file_path) && (
@@ -213,17 +228,44 @@ function EnvioModal({ persona, envio, registro, archivos, onClose, recargar }) {
   )
 }
 
+/** El formulario de una persona, visto por RRHH. Terminado, muestra las preguntas que tenía en ese momento. */
+function FormularioDe({ persona, envio, registro, formulario, onClose, recargar }) {
+  const f = registro?.formulario || {}
+  const campos = (f.terminado && f.campos) || formulario?.campos || f.campos || []
+  const intro = f.terminado ? f.intro : formulario?.intro
+  const respuestas = f.terminado ? f.respuestas : autocompletar(campos, f.respuestas, persona)
+  const quien = [persona.nombre_apellido, persona.puesto, persona.fecha_estimada_ingreso && `ingreso ${fecha(persona.fecha_estimada_ingreso)}`].filter(Boolean).join(' · ')
+  const ok = ({ data, error }) => { if (error) throw new Error(`No se guardó: ${error.message}`); return data }
+  const guardar = async (valores, terminado) => {
+    const id = registro?.id || ok(await supabase.from('ingreso_envios').insert([{ ingreso_id: persona.id, tipo: envio.id }]).select()).at(0).id
+    ok(await supabase.rpc('guardar_mi_formulario', { envio: id, respuestas: valores, terminado }))
+    await recargar()
+  }
+  const reabrir = async () => {
+    ok(await supabase.from('ingreso_envios').update({ recibido_el: null, formulario: { ...f, terminado: false } }).eq('id', registro.id))
+    if (envio.id === 'prueba') ok(await supabase.from('ingresos').update({ paso_periodo_prueba: null }).eq('id', persona.id))
+    if (envio.id === 'seguimiento') ok(await supabase.from('ingresos').update({ entrevista_seguimiento_hecha: false }).eq('id', persona.id))
+    await recargar()
+  }
+  return <CompletarFormulario titulo={envio.titulo} persona={quien} intro={intro} campos={campos} respuestas={respuestas} terminado={!!f.terminado}
+    nota={f.terminado ? `Completado por ${f.por} el ${fecha(f.el)}.` : ''} onGuardar={guardar} onReabrir={reabrir} onClose={onClose}
+    onPdf={() => bajarPdfFormulario({ titulo: envio.titulo, persona: quien, campos, intro, respuestas, terminado: f.terminado, por: f.por, el: f.el })} />
+}
+
 export default function EnviosIngreso({ datos, personas, year, recargar }) {
   const [abierto, setAbierto] = useState(null) // { persona, envio }
+  const [armar, setArmar] = useState(null) // envio
+  const [completar, setCompletar] = useState(null) // { persona, envio }
   if (!datos) return <p className="text-sm text-ink-2 py-10 text-center">Cargando...</p>
   if (datos.error) return <p className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">No se pudieron cargar los envíos: {datos.error}</p>
+  const formularioDe = (id) => datos.formularios?.find((f) => f.tipo === id)
   const deTipo = (id) => datos.archivos.filter((a) => a.tipo === id)
   return (
     <div className="space-y-5">
       <div>
         <h2 className="font-bold text-ink">Archivos para enviar</h2>
         <p className="text-sm text-ink-2 mb-3">Se suben una sola vez y sirven para todos los ingresos.</p>
-        <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4">{ENVIOS.map((e) => <Plantillas key={e.id} envio={e} archivos={deTipo(e.id)} recargar={recargar} />)}</div>
+        <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4">{ENVIOS.map((e) => <Plantillas key={e.id} envio={e} archivos={deTipo(e.id)} formularios={datos.formularios} onArmar={() => setArmar(e)} recargar={recargar} />)}</div>
       </div>
       <div>
         <h2 className="font-bold text-ink">Envíos por persona</h2>
@@ -255,7 +297,10 @@ export default function EnviosIngreso({ datos, personas, year, recargar }) {
           </table>
         </div>
       </div>
-      {abierto && <EnvioModal {...abierto} registro={registroDe(datos.registros, abierto.persona, abierto.envio.id)} archivos={deTipo(abierto.envio.id)} onClose={() => setAbierto(null)} recargar={recargar} />}
+      {abierto && <EnvioModal {...abierto} registro={registroDe(datos.registros, abierto.persona, abierto.envio.id)} archivos={deTipo(abierto.envio.id)}
+        conFormulario={!!formularioDe(abierto.envio.id) || !!registroDe(datos.registros, abierto.persona, abierto.envio.id)?.formulario} tieneAcceso={datos.tieneAcceso} onFormulario={() => { setCompletar(abierto); setAbierto(null) }} onClose={() => setAbierto(null)} recargar={recargar} />}
+      {armar && <ArmarFormulario envio={armar} formulario={formularioDe(armar.id)} onClose={() => setArmar(null)} onGuardado={recargar} />}
+      {completar && <FormularioDe key={`${completar.persona.id}${completar.envio.id}`} {...completar} registro={registroDe(datos.registros, completar.persona, completar.envio.id)} formulario={formularioDe(completar.envio.id)} onClose={() => setCompletar(null)} recargar={recargar} />}
     </div>
   )
 }
