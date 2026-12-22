@@ -4,13 +4,34 @@ import { supabase } from '../../lib/supabase'
 import { Plus, Trash2 } from 'lucide-react'
 import AddIngresoModal from './AddIngresoModal'
 import ExportButtons from '../common/ExportButtons'
+import { hoy, registroDe } from '../../lib/enviosIngreso'
 import { INGRESO_COLUMNS, asColumns } from '../../lib/columns'
 import { AREAS, SOLICITANTES, PUESTOS, FUENTES_RECLUTAMIENTO } from '../../lib/constants'
+
+// La del período de prueba ya tiene su columna en la tabla
+const FECHAS_ENVIO = [
+  { id: 'confirmacion', titulo: 'Envío confirmación de ingreso' },
+  { id: 'induccion', titulo: 'Envío inducción / manual' },
+  { id: 'encuesta', titulo: 'Envío encuesta de Academia', soloAcademia: true },
+  { id: 'seguimiento', titulo: 'Envío entrevista de seguimiento' },
+]
+
+// Se guarda al salir del campo, para no guardar fechas a medio escribir
+function FechaEnvio({ valor, etiqueta, onGuardar }) {
+  const guardar = async (e) => {
+    const campo = e.target
+    const nueva = campo.value || null
+    if (nueva === (valor || null) && campo.validity.valid) return
+    if (campo.validity.badInput || !(await onGuardar(nueva))) campo.value = valor || ''
+  }
+  return <input type="date" defaultValue={valor || ''} max={hoy()} aria-label={etiqueta} onBlur={guardar} className="text-xs border-0 bg-transparent focus:outline-none focus:ring-1 focus:ring-brand-400 rounded px-1 w-32 text-gray-700" />
+}
 
 export default function IngresosTable({ tipo, year }) {
   const [rows, setRows] = useState([])
   const [showAddModal, setShowAddModal] = useState(false)
   const [loading, setLoading] = useState(true)
+  const [registros, setRegistros] = useState([]) // envíos de cada persona
 
   useEffect(() => {
     fetchRows()
@@ -24,8 +45,25 @@ export default function IngresosTable({ tipo, year }) {
       .eq('tipo', tipo)
       .eq('year', year)
       .order('created_at', { ascending: true })
+    const { data: envios } = await supabase.from('ingreso_envios').select('*')
     setRows(data || [])
+    setRegistros(envios || [])
     setLoading(false)
+  }
+
+  const columnasEnvio = FECHAS_ENVIO.filter((c) => !c.soloAcademia || tipo === 'academia')
+  const guardarEnvio = async (row, envio, nueva) => {
+    const previo = registroDe(registros, row, envio)
+    const problema = nueva && nueva > hoy() ? 'Es la fecha en que se envió: no puede ser futura.'
+      : previo?.recibido_el && !nueva ? 'Ese envío ya tiene una respuesta. Para sacarlo, abrilo desde la pestaña Envíos.'
+        : previo?.recibido_el && nueva > previo.recibido_el.slice(0, 10) ? 'El envío no puede ser posterior a la respuesta.' : ''
+    if (problema) { alert(problema); return false }
+    const { data, error } = previo
+      ? await supabase.from('ingreso_envios').update({ enviado_el: nueva }).eq('id', previo.id).select().single()
+      : await supabase.from('ingreso_envios').insert([{ ingreso_id: row.id, tipo: envio, enviado_el: nueva }]).select().single()
+    if (error) { alert(`No se guardó: ${error.message}`); return false }
+    setRegistros((rs) => [...rs.filter((r) => r.id !== data.id), data])
+    return true
   }
 
   const updateField = async (id, field, value) => {
@@ -62,7 +100,8 @@ export default function IngresosTable({ tipo, year }) {
               fileName: `${titulo} ${year}`,
               title: `${titulo} ${year}`,
               subtitle: `${rows.length} registros`,
-              sections: [{ sheetName: titulo, columns: asColumns(INGRESO_COLUMNS), rows }],
+              sections: [{ sheetName: titulo, columns: [...asColumns(INGRESO_COLUMNS), ...columnasEnvio.map((c) => ({ key: `envio_${c.id}`, header: c.titulo }))],
+                rows: rows.map((r) => ({ ...r, ...Object.fromEntries(columnasEnvio.map((c) => [`envio_${c.id}`, registroDe(registros, r, c.id)?.enviado_el || null])) })) }],
             }
           }}
         />
@@ -90,6 +129,7 @@ export default function IngresosTable({ tipo, year }) {
                 <th className={HEADER_BASE}>Fuente de reclutamiento</th>
                 <th className={HEADER_BASE}>Nombre y apellido del candidato</th>
                 <th className={HEADER_BASE}>Fecha estimada de ingreso</th>
+                {columnasEnvio.map((c) => <th key={c.id} className={HEADER_BASE}>{c.titulo}</th>)}
                 {/* Purple columns - tracking */}
                 <th className={HEADER_EXTRA}>Entrevista seguimiento 60 días</th>
                 <th className={HEADER_EXTRA}>¿Se hizo entrevista seguimiento?</th>
@@ -107,7 +147,7 @@ export default function IngresosTable({ tipo, year }) {
             <tbody>
               {rows.length === 0 ? (
                 <tr>
-                  <td colSpan={17} className="text-center text-gray-400 text-sm py-12">
+                  <td colSpan={17 + columnasEnvio.length} className="text-center text-gray-400 text-sm py-12">
                     No hay registros para {year}. Hacé clic en "Agregar ingreso".
                   </td>
                 </tr>
@@ -120,6 +160,10 @@ export default function IngresosTable({ tipo, year }) {
                     <td className={CELL}><SelectCell value={row.fuente_reclutamiento} onChange={(v) => updateField(row.id, 'fuente_reclutamiento', v)} options={FUENTES_RECLUTAMIENTO} /></td>
                     <td className={CELL + ' font-medium'}><TextCell value={row.nombre_apellido} onChange={(v) => updateField(row.id, 'nombre_apellido', v)} /></td>
                     <td className={CELL}><DateCell value={row.fecha_estimada_ingreso} onChange={(v) => updateField(row.id, 'fecha_estimada_ingreso', v)} /></td>
+                    {columnasEnvio.map((c) => {
+                      const valor = registroDe(registros, row, c.id)?.enviado_el?.slice(0, 10)
+                      return <td key={c.id} className={CELL}><FechaEnvio key={valor || ''} valor={valor} etiqueta={`${c.titulo} de ${row.nombre_apellido}`} onGuardar={(v) => guardarEnvio(row, c.id, v)} /></td>
+                    })}
                     <td className={CELL}><DateCell value={row.fecha_entrevista_seguimiento} onChange={(v) => updateField(row.id, 'fecha_entrevista_seguimiento', v)} /></td>
                     <td className={CELL + ' text-center'}><BoolCell value={row.entrevista_seguimiento_hecha} onChange={(v) => updateField(row.id, 'entrevista_seguimiento_hecha', v)} /></td>
                     <td className={CELL}><DateCell value={row.fecha_envio_consulta_prueba} onChange={(v) => updateField(row.id, 'fecha_envio_consulta_prueba', v)} /></td>

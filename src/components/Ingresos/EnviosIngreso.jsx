@@ -140,7 +140,7 @@ function EnvioModal({ persona, envio, registro, archivos, onClose, recargar }) {
         }),
         ...(prueba && {
           consulta_prueba_enviada: f.enviado, paso_periodo_prueba: f.respondio ? f.confirma === 'si' : null,
-          ...(f.enviado && !persona.fecha_envio_consulta_prueba && { fecha_envio_consulta_prueba: f.enviadoEl }),
+          ...(f.enviado && { fecha_envio_consulta_prueba: f.enviadoEl }),
         }),
         updated_at: new Date().toISOString(),
       }).eq('id', persona.id)

@@ -30,7 +30,7 @@ export function datosDe(p, tipo, registro) {
   const enviado = respondio || (prueba ? !!p.consulta_prueba_enviada : !!registro?.enviado_el)
   return {
     enviado, respondio,
-    enviadoEl: enviado ? registro?.enviado_el || (prueba ? p.fecha_envio_consulta_prueba : '') || '' : '',
+    enviadoEl: enviado ? (prueba && p.fecha_envio_consulta_prueba) || registro?.enviado_el || '' : '',
     recibidoEl: respondio ? registro?.recibido_el || (tipo === 'seguimiento' ? p.fecha_entrevista_seguimiento : '') || '' : '',
   }
 }
