@@ -86,9 +86,9 @@ export const TIPOS = [{ id: 'anual', nombre: 'Desempeño anual' }, { id: 'prueba
 export const esPrueba = (ev) => ev.tipo === 'prueba'
 export const nombreEvaluacion = (ev) => (esPrueba(ev) ? `Evaluación de Período de Prueba ${ev.year}` : `Evaluación de Desempeño ${ev.year}`)
 
-const normalizar = (t) => (t || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().split(/[\s,]+/).filter(Boolean).sort().join(' ')
+export const normalizar = (t) => (t || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().split(/[\s,]+/).filter(Boolean).sort().join(' ')
 // Con legajo en las dos manda el legajo; si falta en alguna, el nombre (sin importar orden, tildes ni mayúsculas)
-const mismaPersona = (a, b) => (a.legajo?.trim() && b.legajo?.trim()
+export const mismaPersona = (a, b) => (a.legajo?.trim() && b.legajo?.trim()
   ? a.legajo.trim() === b.legajo.trim() : normalizar(a.colaborador) === normalizar(b.colaborador))
 // En un mismo año, la de período de prueba va antes que la anual
 const momento = (ev) => ev.year * 2 + (esPrueba(ev) ? 0 : 1)
