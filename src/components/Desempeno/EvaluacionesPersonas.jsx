@@ -174,7 +174,7 @@ export default function EvaluacionesPersonas({ year, areas }) {
         <table className="w-full text-sm">
           <thead>
             <tr className="bg-blue-600 text-white text-xs text-left">
-              {['Colaborador', 'Área', 'Líder', 'Estado', 'Puntaje', ''].map((h, i) => <th key={i} className="px-3 py-2 font-semibold">{h}</th>)}
+              {['Colaborador', 'Área', 'Líder', 'Estado', 'Puntaje', ''].map((h, i) => <th key={i} className="px-3 py-2 font-semibold bg-blue-600 text-white">{h}</th>)}
             </tr>
           </thead>
           <tbody>

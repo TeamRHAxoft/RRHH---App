@@ -131,7 +131,7 @@ export async function bajarPdfEvaluacion(ev, competencias) {
   if (l.carrera_obs) tabla(null, ['Observaciones sobre el desarrollo'], [[l.carrera_obs]])
   tabla('Resultado final', ['Objetivos (80%)', 'Competencias (20%)', 'Ajuste actitudinal', 'Puntaje final', 'Resultado'],
     [[mostrar(r.notaObjetivos), mostrar(r.notaCompetencias), mostrar(r.ajuste), mostrar(r.final), r.resultado || 'Incompleta']])
-  const textos = [['Logros del año', a.logros], ['Qué quiere mejorar', a.mejoras], ['Qué necesita del líder o de la empresa', a.necesita], ['Comentarios finales del colaborador', a.comentarios_finales]].filter(([, t]) => t?.trim())
+  const textos = [...objetivosConTexto(l).map((o) => [`Sobre el objetivo: ${o.objetivo}`, a.objetivos?.[o.id]?.comentario]), ['Logros del año', a.logros], ['Qué quiere mejorar', a.mejoras], ['Qué necesita del líder o de la empresa', a.necesita], ['Comentarios finales del colaborador', a.comentarios_finales]].filter(([, t]) => t?.trim())
   if (textos.length) tabla('En palabras del colaborador', null, textos)
 
   if (y > H - 110) { doc.addPage(); y = 40 }
