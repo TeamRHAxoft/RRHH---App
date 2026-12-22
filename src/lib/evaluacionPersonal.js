@@ -112,6 +112,8 @@ export function estadoDe(ev) {
   return { texto: 'Pendiente', clase: 'bg-gray-100 text-gray-600' }
 }
 
+/** Hoy en hora local, como 2026-12-22. */
+export const hoy = () => new Date().toLocaleDateString('sv-SE')
 export const fechaCorta = (f) => (f ? f.slice(0, 10).split('-').reverse().join('/') : '—')
 
 /** PDF de la evaluación completa. */
@@ -175,8 +177,11 @@ export async function bajarPdfEvaluacion(ev, competencias) {
   // hasta que cada uno entre con su cuenta, lo carga RRHH.
   if (y > H - 130) { doc.addPage(); y = 40 }
   tabla('Conformidad', ['', 'Nombre y apellido', 'Estado'], [
-    ['Líder', ev.lider || 'Falta cargar el líder', ev.lider_lista ? 'Evaluación completada' : 'Pendiente'],
-    ['Colaborador', ev.colaborador, ev.fecha_feedback ? `Feedback recibido el ${fechaCorta(ev.fecha_feedback)}` : 'Pendiente'],
+    ['Líder', ev.lider || 'Falta cargar el líder', ev.lider_lista ? `Evaluación completada${l.completada_el ? ` el ${fechaCorta(l.completada_el)}` : ''}` : 'Pendiente'],
+    ['Colaborador', ev.colaborador, [
+      a.comentarios_finales?.trim() && `Comentarios escritos${a.comentarios_el ? ` el ${fechaCorta(a.comentarios_el)}` : ''}`,
+      ev.fecha_feedback && `Feedback recibido el ${fechaCorta(ev.fecha_feedback)}`,
+    ].filter(Boolean).join('\n') || 'Pendiente'],
   ])
   doc.save(`Evaluacion_${esPrueba(ev) ? 'periodo_de_prueba_' : ''}${ev.year}_${ev.colaborador.replace(/[^\p{L}\p{N}]+/gu, '_')}.pdf`)
 }

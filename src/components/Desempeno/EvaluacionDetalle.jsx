@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '../../lib/supabase'
 import { ArrowLeft, Save, FileText, Plus, Trash2, UserCheck, User, Flag } from 'lucide-react'
-import { ESCALA, ESTADOS_PLAN, CARRERA, RESULTADOS, calcular, competenciasDe, repartirPesos, objetivosConTexto, buscarAnterior, nombreEvaluacion, esPrueba, autoObjetivos, estadoDe, mostrar, bajarPdfEvaluacion } from '../../lib/evaluacionPersonal'
+import { ESCALA, ESTADOS_PLAN, CARRERA, RESULTADOS, calcular, competenciasDe, repartirPesos, objetivosConTexto, buscarAnterior, nombreEvaluacion, esPrueba, autoObjetivos, hoy, fechaCorta, estadoDe, mostrar, bajarPdfEvaluacion } from '../../lib/evaluacionPersonal'
 
 const input = 'w-full border border-gray-300 rounded-lg px-2.5 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-400 bg-white'
 const nuevoId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`
@@ -299,6 +299,7 @@ function Cierre({ lider, auto, cambiarLider, cambiarAuto, competencias, r, feedb
 
       <Caja titulo="Cierre">
         <Area label="Comentarios finales del colaborador" value={auto.comentarios_finales} onChange={(v) => cambiarAuto({ comentarios_finales: v })} />
+        <p className="text-xs text-ink-2">{auto.comentarios_el ? `Comentarios guardados el ${fechaCorta(auto.comentarios_el)}.` : 'La fecha de los comentarios se anota sola al guardar.'}</p>
         <label className="block text-sm font-medium text-gray-700">Fecha en que se dio el feedback
           <input type="date" value={feedback} onChange={(e) => setFeedback(e.target.value)} className={`${input} !w-44 block mt-1 font-normal`} />
         </label>
@@ -348,13 +349,17 @@ export default function EvaluacionDetalle({ ev, lista, onVolver, onGuardado }) {
 
   const guardar = async () => {
     if ((listas.lider_lista || feedback) && faltan.length) { pedirFaltantes(); return }
-    const todo = { datos_lider: lider, datos_auto: auto, ...listas, fecha_feedback: feedback || null }
+    // La fecha de los comentarios del colaborador se anota sola cuando cambian
+    const texto = auto.comentarios_finales?.trim() || ''
+    const autoFinal = texto === (ev.datos_auto?.comentarios_finales?.trim() || '') ? auto : { ...auto, comentarios_el: texto ? hoy() : null }
+    const todo = { datos_lider: lider, datos_auto: autoFinal, ...listas, fecha_feedback: feedback || null }
     const datos = Object.fromEntries(Object.keys(cambios).map((k) => [k, todo[k]]))
     setGuardando(true)
     const { error } = await supabase.from('evaluaciones_personales').update({ ...datos, updated_at: new Date().toISOString() }).eq('id', ev.id)
     setGuardando(false)
     if (error) { setMensaje({ error: true, texto: `No se guardó: ${error.message}` }); return }
     setCambios({})
+    setAuto(autoFinal)
     setMensaje({ texto: 'Guardado' })
     onGuardado()
   }
@@ -396,8 +401,9 @@ export default function EvaluacionDetalle({ ev, lista, onVolver, onGuardado }) {
           <input type="checkbox" checked={listas[claveLista]} onChange={(e) => {
             if (parte === 'lider' && e.target.checked && faltan.length) { pedirFaltantes(); return }
             setListas((s) => ({ ...s, [claveLista]: e.target.checked })); tocar(claveLista)
+            if (parte === 'lider') cambiarLider({ completada_el: e.target.checked ? hoy() : null })
           }} />
-          {parte === 'lider' ? 'La parte del líder está terminada' : 'La autoevaluación está terminada'}
+          {parte === 'lider' ? `La parte del líder está terminada${listas.lider_lista && lider.completada_el ? ` (${fechaCorta(lider.completada_el)})` : ''}` : 'La autoevaluación está terminada'}
         </label>
       )}
     </div>
