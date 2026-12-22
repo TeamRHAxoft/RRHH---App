@@ -144,7 +144,7 @@ export default function IngresosTable({ tipo, year, onDesvincular }) {
   const columnas = GRUPOS.flatMap((g) => g.columnas.map((c, i) => ({ ...c, color: g.color, primera: i === 0 })))
 
   // El nombre queda fijo al desplazar la tabla
-  const FIJA = 'sticky left-0 z-10'
+  const FIJA = 'sticky left-0 z-10 shadow-[1px_0_0_#D7DEE6]'
   const CELL = 'px-3 py-2 border-b border-gray-100 align-middle whitespace-nowrap'
 
   return (
@@ -187,7 +187,7 @@ export default function IngresosTable({ tipo, year, onDesvincular }) {
               <tr>
                 {GRUPOS.map((g, i) => (
                   <th key={g.titulo} colSpan={g.columnas.length} className="text-white text-xs font-bold px-3 py-2 whitespace-nowrap text-left" style={{ background: g.color }}>
-                    <span className={i === 0 ? '' : 'sticky left-56'}>{g.titulo}</span>
+                    <span className={`text-white ${i === 0 ? '' : 'sticky left-40'}`}>{g.titulo}</span>
                   </th>
                 ))}
                 <th className="bg-gray-100" />
