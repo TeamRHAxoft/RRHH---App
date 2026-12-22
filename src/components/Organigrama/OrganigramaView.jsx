@@ -275,7 +275,7 @@ function PersonaPanel({ persona, personas, onClose, onSaved }) {
   )
 }
 
-export default function OrganigramaView() {
+export default function OrganigramaView({ soloLectura }) {
   const [personas, setPersonas] = useState([])
   const [fotos, setFotos] = useState({})
   const [loading, setLoading] = useState(true)
@@ -332,7 +332,7 @@ export default function OrganigramaView() {
 
   const ctx = {
     hijosDe, cerrados, toggle, fotos: ejemplo ? {} : fotos, buscando, coincide,
-    onEditar: ejemplo ? null : (p) => setPanel({ persona: { ...p, fotoUrl: fotos[p.id] } }),
+    onEditar: ejemplo || soloLectura ? null : (p) => setPanel({ persona: { ...p, fotoUrl: fotos[p.id] } }),
   }
 
   const btn = 'w-8 h-8 flex items-center justify-center rounded-lg border border-line bg-white text-gray-600 hover:text-brand-600 hover:border-brand-300'
@@ -342,7 +342,7 @@ export default function OrganigramaView() {
       <div className="flex-1 min-w-0 w-full space-y-4">
         <div className="flex items-end justify-between gap-3 flex-wrap">
           <Titulo seccion="organigrama" subtitulo="Estructura completa de la empresa: quién reporta a quién, puesto, área y ubicación.">Organigrama</Titulo>
-          {(
+          {!soloLectura && (
             <div className="flex items-center gap-2 flex-wrap">
               <button onClick={() => { setVerEjemplo((v) => !v); setCerrados(new Set()); setPanel(null) }}
                 className="flex items-center gap-1.5 text-sm px-3 py-2 rounded-lg border border-line bg-white text-gray-600 hover:text-brand-600 hover:border-brand-300">
@@ -370,7 +370,7 @@ export default function OrganigramaView() {
           <div className="bg-white rounded-xl border border-dashed border-line-strong p-10 text-center">
             <Network className="w-10 h-10 text-gray-300 mx-auto" />
             <p className="text-gray-600 mt-2 font-medium">El organigrama está vacío</p>
-            <p className="text-sm text-gray-400">Cargalo desde un Visio o PDF, traé a las personas de Ingresos o agregalas de a una.</p>
+            <p className="text-sm text-gray-400">{soloLectura ? 'RRHH todavía no lo cargó.' : 'Cargalo desde un Visio o PDF, traé a las personas de Ingresos o agregalas de a una.'}</p>
           </div>
         ) : (
           <>
@@ -414,7 +414,7 @@ export default function OrganigramaView() {
                 </ul>
               </div>
             </div>
-            {!ejemplo && <p className="text-xs text-gray-400">Tip: hacé clic en una persona para editarla. El número debajo de cada tarjeta abre o cierra su equipo.</p>}
+            {!ejemplo && <p className="text-xs text-gray-400">{!soloLectura && 'Tip: hacé clic en una persona para editarla. '}El número debajo de cada tarjeta abre o cierra su equipo.</p>}
           </>
         )}
       </div>

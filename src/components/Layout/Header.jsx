@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '../../lib/supabase'
-import { LogOut, History, KeyRound, X, Pencil } from 'lucide-react'
+import { LogOut, History, KeyRound, X, Pencil, Users } from 'lucide-react'
+import AccesosModal from './AccesosModal'
 import HistoryPanel from '../History/HistoryPanel'
 
 export function ChangePasswordModal({ onClose, titulo = 'Cambiar contraseña', aviso }) {
@@ -132,7 +133,9 @@ export function Logo({ src, alt, className = '', divider = false, dark = false }
   )
 }
 
-export default function Header({ user, tabs = [], activeTab, onTabChange }) {
+export default function Header({ user, acceso, tabs = [], activeTab, onTabChange }) {
+  const esRrhh = acceso?.rol === 'rrhh'
+  const [showAccesos, setShowAccesos] = useState(false)
   const [showHistory, setShowHistory] = useState(false)
   const [showChangePassword, setShowChangePassword] = useState(false)
   const [showEditName, setShowEditName] = useState(false)
@@ -140,10 +143,10 @@ export default function Header({ user, tabs = [], activeTab, onTabChange }) {
   const handleLogout = () => supabase.auth.signOut()
 
   useEffect(() => {
-    if (!user) return
+    if (!user || !esRrhh) return
     supabase.from('profiles').select('display_name').eq('id', user.id).single()
       .then(({ data }) => { if (data) setDisplayName(data.display_name) })
-  }, [user])
+  }, [user, esRrhh])
 
   const btn = 'flex items-center gap-1.5 text-sm text-white/70 hover:text-white transition-colors px-2.5 py-1.5 rounded-md hover:bg-white/10'
 
@@ -174,27 +177,34 @@ export default function Header({ user, tabs = [], activeTab, onTabChange }) {
 
         <div className="flex items-center gap-1 shrink-0 ml-auto">
           <div className="hidden md:flex items-center gap-1 group mr-1">
-            <span className="text-sm text-white/70">{displayName || user?.email}</span>
-            <button
+            <span className="text-sm text-white/70">{displayName || acceso?.nombre || user?.email}</span>
+            {esRrhh && <button
               onClick={() => setShowEditName(true)}
               className="opacity-0 group-hover:opacity-100 text-white/50 hover:text-white transition-opacity p-0.5"
               title="Editar nombre"
             >
               <Pencil className="w-3 h-3" />
-            </button>
+            </button>}
           </div>
+          {esRrhh && !acceso.sinConfigurar && (
+            <button onClick={() => setShowAccesos(true)} className={btn} title="Accesos" aria-label="Accesos">
+              <Users className="w-4 h-4" />
+            </button>
+          )}
           <button onClick={() => setShowChangePassword(true)} className={btn} title="Cambiar contraseña">
             <KeyRound className="w-4 h-4" />
           </button>
-          <button onClick={() => setShowHistory(true)} className={btn} title="Historial de semanas">
+          {esRrhh && <button onClick={() => setShowHistory(true)} className={btn} title="Historial de semanas">
             <History className="w-4 h-4" />
-          </button>
+          </button>}
           <button onClick={handleLogout} className={btn} title="Salir">
             <LogOut className="w-4 h-4" />
           </button>
         </div>
       </header>
 
+      {showAccesos && <AccesosModal miEmail={user?.email} onClose={() => setShowAccesos(false)}
+        ayuda="Para que alguien pueda entrar, además creale el usuario en Supabase → Authentication → Users → Add user, con el mismo mail y «Auto Confirm User» marcado." />}
       {showHistory && <HistoryPanel onClose={() => setShowHistory(false)} />}
       {showChangePassword && <ChangePasswordModal onClose={() => setShowChangePassword(false)} />}
       {showEditName && (

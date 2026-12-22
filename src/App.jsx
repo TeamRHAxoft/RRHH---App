@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, Fragment } from 'react'
 import { supabase, vieneDeRecuperacion } from './lib/supabase'
 import Login from './components/Auth/Login'
 import Header, { ChangePasswordModal } from './components/Layout/Header'
@@ -18,6 +18,8 @@ import ReportesGeneralView from './components/Reportes/ReportesView'
 import PedirTurno from './components/Turnos/PedirTurno'
 import { TABS } from './lib/secciones'
 import { tenue } from './lib/colores'
+import MisEvaluaciones from './components/Desempeno/MisEvaluaciones'
+import { cargarAcceso, solapasDe } from './lib/accesos'
 import ListasProvider from './components/common/ListasProvider'
 import { PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 
@@ -28,10 +30,26 @@ export default function App() {
   return <AppInterna />
 }
 
+function SinAcceso({ error, email }) {
+  return (
+    <div className="min-h-screen bg-brand-50 flex items-center justify-center p-4">
+      <div className="bg-white rounded-2xl border border-line p-8 max-w-md text-center space-y-4">
+        <h1 className="font-bold text-lg text-ink">{error ? 'No se pudo entrar' : 'Todavía no tenés acceso'}</h1>
+        <p className="text-sm text-ink-2">{error ? `Probá de nuevo en un momento. (${error})` : `Pedile a RRHH que habilite tu cuenta: ${email}`}</p>
+        <div className="flex justify-center gap-3">
+          <button onClick={() => window.location.reload()} className="bg-brand-600 hover:bg-brand-700 text-white rounded-lg px-4 py-2 text-sm font-medium">Reintentar</button>
+          <button onClick={() => supabase.auth.signOut()} className="border border-gray-300 text-gray-700 rounded-lg px-4 py-2 text-sm hover:bg-gray-50">Salir</button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 function AppInterna() {
   const [session, setSession] = useState(null)
   const [loading, setLoading] = useState(true)
   const [activeTab, setActiveTab] = useState('home')
+  const [acceso, setAcceso] = useState(null) // { rol, nombre } o { error }
   const [recuperando, setRecuperando] = useState(vieneDeRecuperacion)
   const [menuChico, setMenuChico] = useState(() => localStorage.getItem('menuChico') === '1')
   const alternarMenu = () => setMenuChico((v) => { localStorage.setItem('menuChico', v ? '0' : '1'); return !v })
@@ -48,7 +66,21 @@ function AppInterna() {
     return () => subscription.unsubscribe()
   }, [])
 
-  if (loading) {
+  // Se vuelve a pedir solo si entra otra persona
+  const userId = session?.user?.id
+  const userEmail = session?.user?.email
+  useEffect(() => {
+    if (!userEmail) return
+    let vivo = true
+    cargarAcceso().catch((e) => ({ error: e.message })).then((a) => {
+      if (!vivo) return
+      setAcceso({ ...a, de: userEmail })
+      if (a.rol) setActiveTab(a.rol === 'rrhh' ? 'home' : 'desempeno')
+    })
+    return () => { vivo = false }
+  }, [userId, userEmail])
+
+  if (loading || (session && acceso?.de !== userEmail)) {
     return (
       <div className="min-h-screen bg-brand-50 flex items-center justify-center">
         <div className="w-8 h-8 border-4 border-brand-200 border-t-brand-600 rounded-full animate-spin" />
@@ -59,10 +91,16 @@ function AppInterna() {
   const previewLogin = import.meta.env.DEV && new URLSearchParams(window.location.search).has('ver-login')
   if (!session || previewLogin) return <Login />
 
+  if (!acceso.rol) return <SinAcceso error={acceso.error} email={userEmail} />
+
+  const esRrhh = acceso.rol === 'rrhh'
+  const tabs = solapasDe(acceso.rol, TABS)
+  const Listas = esRrhh ? ListasProvider : Fragment // los desplegables editables son de RRHH
+
   return (
-    <ListasProvider>
+    <Listas>
     <div className="min-h-screen flex flex-col bg-[#F7FAFC]">
-      <Header user={session.user} tabs={TABS} activeTab={activeTab} onTabChange={setActiveTab} />
+      <Header user={session.user} acceso={acceso} tabs={tabs} activeTab={activeTab} onTabChange={setActiveTab} />
       {recuperando && (
         <ChangePasswordModal
           titulo="Elegí tu nueva contraseña"
@@ -82,7 +120,7 @@ function AppInterna() {
                 {menuChico ? <PanelLeftOpen className="w-4 h-4" /> : <PanelLeftClose className="w-4 h-4" />}
               </button>
             </div>
-            {TABS.map(({ id, label, icon: Icon, color }) => {
+            {tabs.map(({ id, label, icon: Icon, color }) => {
               const activo = activeTab === id
               return (
                 <button
@@ -107,6 +145,7 @@ function AppInterna() {
         </aside>
 
       <main className="flex-1 min-w-0 overflow-y-auto">
+        {esRrhh ? (<>
         {activeTab === 'home' && <CalendarView user={session.user} />}
         {activeTab === 'weekly' && <WeeklyBoard user={session.user} />}
         {activeTab === 'busquedas' && <BusquedasBoard />}
@@ -120,9 +159,15 @@ function AppInterna() {
         {activeTab === 'eventos' && <EventosView />}
         {activeTab === 'iso' && <IsoView user={session.user} />}
         {activeTab === 'recursos' && <RecursosView user={session.user} />}
+        </>) : (<>
+        {activeTab === 'desempeno' && <MisEvaluaciones acceso={acceso} />}
+        {activeTab === 'onboarding' && <OnboardingView soloLectura />}
+        {activeTab === 'organigrama' && <OrganigramaView soloLectura />}
+        {activeTab === 'recursos' && <RecursosView user={session.user} soloLectura />}
+        </>)}
       </main>
       </div>
     </div>
-    </ListasProvider>
+    </Listas>
   )
 }

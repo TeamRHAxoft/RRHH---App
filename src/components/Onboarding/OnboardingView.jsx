@@ -48,7 +48,7 @@ function getPuestos(config, equipo) {
 }
 
 // ── Step card ────────────────────────────────────────────────────────────────
-function StepCard({ step, index, total, onDelete, onUpdate, onMoveUp, onMoveDown }) {
+function StepCard({ soloLectura, step, index, total, onDelete, onUpdate, onMoveUp, onMoveDown }) {
   const [editing, setEditing] = useState(false)
   const [form, setForm] = useState({ titulo: step.titulo, donde_encontrarlo: step.donde_encontrarlo || '' })
 
@@ -108,7 +108,7 @@ function StepCard({ step, index, total, onDelete, onUpdate, onMoveUp, onMoveDown
                 )
               )}
             </div>
-            <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0">
+            {!soloLectura && <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0">
               <button onClick={onMoveUp} disabled={index === 0} className="text-gray-300 hover:text-brand-500 p-1 disabled:opacity-20">
                 <ChevronUp className="w-3.5 h-3.5" />
               </button>
@@ -121,7 +121,7 @@ function StepCard({ step, index, total, onDelete, onUpdate, onMoveUp, onMoveDown
               <button onClick={() => onDelete(step.id)} className="text-gray-300 hover:text-red-400 p-1">
                 <Trash2 className="w-3.5 h-3.5" />
               </button>
-            </div>
+            </div>}
           </div>
         )}
       </div>
@@ -130,7 +130,7 @@ function StepCard({ step, index, total, onDelete, onUpdate, onMoveUp, onMoveDown
 }
 
 // ── Roadmap ──────────────────────────────────────────────────────────────────
-function Roadmap({ empresa, area, equipo, puesto }) {
+function Roadmap({ soloLectura, empresa, area, equipo, puesto }) {
   const [steps, setSteps] = useState([])
   const [loading, setLoading] = useState(true)
   const [newTitle, setNewTitle] = useState('')
@@ -200,7 +200,7 @@ function Roadmap({ empresa, area, equipo, puesto }) {
       )}
 
       {steps.map((step, i) => (
-        <StepCard
+        <StepCard soloLectura={soloLectura}
           key={step.id}
           step={step}
           index={i}
@@ -245,7 +245,7 @@ function Roadmap({ empresa, area, equipo, puesto }) {
             </div>
           </div>
         </div>
-      ) : (
+      ) : !soloLectura && (
         <button
           onClick={() => setAdding(true)}
           className="flex items-center gap-2 text-sm text-brand-600 hover:bg-brand-50 px-3 py-2 rounded-lg transition-colors"
@@ -259,7 +259,7 @@ function Roadmap({ empresa, area, equipo, puesto }) {
 }
 
 // ── Main view ────────────────────────────────────────────────────────────────
-export default function OnboardingView() {
+export default function OnboardingView({ soloLectura }) {
   const [empresa, setEmpresa] = useState('principal')
   const [area, setArea] = useState(null)
   const [equipo, setEquipo] = useState(null)
@@ -370,7 +370,7 @@ export default function OnboardingView() {
             <div className="w-2 h-2 rounded-full bg-brand-500" />
             <h3 className="font-semibold text-gray-800">{breadcrumb}</h3>
           </div>
-          <Roadmap
+          <Roadmap soloLectura={soloLectura}
             key={`${empresa}-${area}-${equipo}-${puesto}`}
             empresa={empresa}
             area={area}

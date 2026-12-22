@@ -104,7 +104,7 @@ function UploadPanel({ currentUser, onClose, onUploaded }) {
   )
 }
 
-export default function RecursosView({ user }) {
+export default function RecursosView({ user, soloLectura }) {
   const [recursos, setRecursos] = useState([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
@@ -128,6 +128,7 @@ export default function RecursosView({ user }) {
         setRecursos(data || [])
         setLoading(false)
       })
+    if (soloLectura) return // los avisos en vivo y el nombre de quien sube son para RRHH
     if (user) {
       supabase.from('profiles').select('display_name').eq('id', user.id).single()
         .then(({ data }) => setCurrentUser(data?.display_name || user.email))
@@ -137,7 +138,7 @@ export default function RecursosView({ user }) {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'recursos' }, () => fetchRecursos())
       .subscribe()
     return () => supabase.removeChannel(channel)
-  }, [user])
+  }, [user, soloLectura])
 
   const visibles = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -170,8 +171,8 @@ export default function RecursosView({ user }) {
     <div className="p-4 lg:p-6 flex flex-col xl:flex-row gap-6 items-start">
       <div className="flex-1 min-w-0 w-full">
         <div className="flex flex-wrap items-end justify-between gap-3 pb-3">
-          <Titulo seccion="recursos" subtitulo="Archivos del equipo de RRHH: plantillas, políticas, formularios y más.">Recursos</Titulo>
-          {!showUpload && (
+          <Titulo seccion="recursos" subtitulo={soloLectura ? 'Plantillas, políticas, formularios y más.' : 'Archivos del equipo de RRHH: plantillas, políticas, formularios y más.'}>Recursos</Titulo>
+          {!showUpload && !soloLectura && (
             <button onClick={() => setShowUpload(true)} className="flex items-center gap-1.5 text-sm bg-brand-600 hover:bg-brand-700 text-white px-4 py-2 rounded-lg font-medium transition-colors">
               <Upload className="w-4 h-4" />
               Subir archivo
@@ -207,7 +208,7 @@ export default function RecursosView({ user }) {
           <div className="mt-6 bg-white border border-line rounded-xl p-10 flex flex-col items-center text-center gap-2">
             <FolderOpen className="w-8 h-8 text-brand-300" />
             <p className="text-sm text-ink-2">
-              {recursos.length === 0 ? 'Todavía no hay archivos. ¡Subí el primero!' : 'No hay archivos que coincidan con la búsqueda.'}
+              {recursos.length === 0 ? `Todavía no hay archivos.${soloLectura ? '' : ' ¡Subí el primero!'}` : 'No hay archivos que coincidan con la búsqueda.'}
             </p>
           </div>
         ) : (
@@ -230,9 +231,9 @@ export default function RecursosView({ user }) {
                       {r.created_by ? `${r.created_by} · ` : ''}{format(parseISO(r.created_at), "d MMM yyyy", { locale: es })}
                     </span>
                     <div className="flex items-center gap-1">
-                      <button onClick={() => handleDelete(r)} title="Eliminar" className="p-1.5 rounded-md text-gray-300 hover:text-red-500 hover:bg-red-50 opacity-0 group-hover:opacity-100 transition-opacity">
+                      {!soloLectura && <button onClick={() => handleDelete(r)} title="Eliminar" className="p-1.5 rounded-md text-gray-300 hover:text-red-500 hover:bg-red-50 opacity-0 group-hover:opacity-100 transition-opacity">
                         <Trash2 className="w-4 h-4" />
-                      </button>
+                      </button>}
                       <button onClick={() => handleDownload(r)} className="flex items-center gap-1.5 text-sm text-brand-600 hover:text-white hover:bg-brand-600 border border-brand-200 px-3 py-1 rounded-lg font-medium transition-colors">
                         <Download className="w-4 h-4" />
                         Descargar
