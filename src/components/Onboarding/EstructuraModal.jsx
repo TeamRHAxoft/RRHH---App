@@ -59,7 +59,7 @@ function Lista({ nivel, titulo, nota, donde, filas, pasos, hacer, ocupado, onEnt
   }
   const quitar = (f) => {
     const n = pasosDe(pasos, f).length
-    if (!confirm(`¿Quitar ${uno} «${f[nivel]}»? Deja de aparecer en Onboarding.${n ? ` Los pasos cargados (${n}) no se borran:` : ''} Si lo volvés a agregar con el mismo nombre, vuelve como estaba.`)) return
+    if (!confirm(`¿Quitar ${uno} «${f[nivel]}»? Deja de aparecer en Onboarding.${n ? ` Los pasos cargados (${n}) no se borran.` : ''} Si lo volvés a agregar con el mismo nombre, vuelve como estaba.`)) return
     hacer(async () => ok(await supabase.from(TABLA).update({ oculto: true }).eq('id', f.id)))
   }
 

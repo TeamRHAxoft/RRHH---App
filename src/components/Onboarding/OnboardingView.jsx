@@ -289,6 +289,8 @@ export default function OnboardingView({ soloLectura, vistaPrevia }) {
   ].filter((g) => g && !(canShowRoadmap && g.equipo === equipo && g.puesto === puesto)
     && pasos.some((p) => p.empresa === empresa && p.area === area && (p.equipo || null) === g.equipo && (p.puesto || null) === g.puesto))
 
+  // Si solo hay pasos generales, líderes y colaboradores no ven un recuadro vacío
+  const hayPropios = pasos.some((p) => p.empresa === empresa && p.area === area && (p.equipo || null) === equipo && (p.puesto || null) === puesto)
   const lugar = { empresa, area, equipo, puesto }
   const avance = mio && canShowRoadmap ? avanceDe(pasos, mio.hechos, lugar) : null
   const marcar = async (paso, hecho) => {
@@ -405,7 +407,7 @@ export default function OnboardingView({ soloLectura, vistaPrevia }) {
       ))}
 
       {/* Roadmap */}
-      {canShowRoadmap && (
+      {canShowRoadmap && !(soloLectura && generales.length > 0 && !hayPropios) && (
         <div className="bg-white rounded-xl border border-line p-5">
           <div className="flex items-center gap-2 mb-4">
             <div className="w-2 h-2 rounded-full bg-brand-500" />
