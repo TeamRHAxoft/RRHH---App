@@ -35,7 +35,7 @@ function Campo({ c, valor, onChange, falta, bloqueado }) {
 }
 
 /** Ventana para responder un formulario o verlo terminado. onGuardar(respuestas, terminado) tira error si no se pudo. */
-export default function CompletarFormulario({ titulo, persona, intro, campos, respuestas, terminado, nota, onGuardar, onPdf, onReabrir, onClose }) {
+export default function CompletarFormulario({ titulo, persona, intro, campos, respuestas, terminado, nota, vistaPrevia, onGuardar, onPdf, onReabrir, onClose }) {
   const [valores, setValores] = useState(respuestas)
   const [cambio, setCambio] = useState(false)
   const [revisar, setRevisar] = useState(false)
@@ -51,7 +51,7 @@ export default function CompletarFormulario({ titulo, persona, intro, campos, re
     setGuardando(false)
   }
   const accion = async (f) => { setGuardando(true); setAviso(null); try { await f() } catch (e) { setAviso({ texto: e.message }) } setGuardando(false) }
-  const cerrar = () => { if (!cambio || confirm('Hay cambios sin guardar. ¿Cerrar igual?')) onClose() }
+  const cerrar = () => { if (!cambio || vistaPrevia || confirm('Hay cambios sin guardar. ¿Cerrar igual?')) onClose() }
 
   return (
     <div className="fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center z-50 p-4">
@@ -68,12 +68,13 @@ export default function CompletarFormulario({ titulo, persona, intro, campos, re
         </div>
         <div className="border-t p-4 space-y-3">
           {aviso && <p role={aviso.ok ? 'status' : 'alert'} className={`text-sm ${aviso.ok ? 'text-green-700' : 'text-red-600'}`}>{aviso.texto}</p>}
+          {vistaPrevia && !terminado && <p className="text-sm text-ink-2">Vista previa: podés probar el formulario, pero no se guarda.</p>}
           <div className="flex flex-wrap gap-3 justify-end">
             <button type="button" disabled={guardando || cambio} title={cambio ? 'Guardá primero' : undefined} onClick={() => accion(onPdf)} className="flex items-center gap-1.5 border border-gray-300 text-gray-700 rounded-lg px-4 py-2 text-sm hover:bg-gray-50 disabled:opacity-50"><FileText className="w-4 h-4" />Descargar PDF</button>
             {terminado ? onReabrir && <button type="button" disabled={guardando} onClick={() => confirm('¿Volver a abrirlo para corregir? Va a figurar sin responder hasta que se termine de nuevo.') && accion(onReabrir)} className="border border-gray-300 text-gray-700 rounded-lg px-4 py-2 text-sm hover:bg-gray-50 disabled:opacity-50">Volver a abrir</button>
               : <>
-                <button type="button" disabled={guardando} onClick={() => guardar(false)} className="border border-brand-600 text-brand-600 rounded-lg px-4 py-2 text-sm font-medium hover:bg-brand-50 disabled:opacity-50">Guardar borrador</button>
-                <button type="button" disabled={guardando} onClick={() => guardar(true)} className="flex items-center gap-1.5 bg-brand-600 hover:bg-brand-700 text-white rounded-lg px-4 py-2 text-sm font-medium disabled:opacity-50"><Check className="w-4 h-4" />Terminar</button>
+                <button type="button" disabled={guardando || vistaPrevia} onClick={() => guardar(false)} className="border border-brand-600 text-brand-600 rounded-lg px-4 py-2 text-sm font-medium hover:bg-brand-50 disabled:opacity-50">Guardar borrador</button>
+                <button type="button" disabled={guardando || vistaPrevia} onClick={() => guardar(true)} className="flex items-center gap-1.5 bg-brand-600 hover:bg-brand-700 text-white rounded-lg px-4 py-2 text-sm font-medium disabled:opacity-50"><Check className="w-4 h-4" />Terminar</button>
               </>}
           </div>
         </div>

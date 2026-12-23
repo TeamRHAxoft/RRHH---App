@@ -318,7 +318,7 @@ function Cierre({ soy, cerrada, lider, auto, cambiarLider, cambiarAuto, competen
 }
 
 /** soy: 'rrhh' toca todo; 'lider' y 'colaborador', solo su parte; 'anterior' solo mira. "todas" son las evaluaciones que esa persona puede ver. */
-export default function EvaluacionDetalle({ ev, lista, soy = 'rrhh', todas, onVolver, onGuardado }) {
+export default function EvaluacionDetalle({ ev, lista, soy = 'rrhh', vistaPrevia, todas, onVolver, onGuardado }) {
   const esRrhh = soy === 'rrhh'
   const cerrada = !esRrhh && (estadoDe(ev).texto === 'Completa' || soy === 'anterior')
   const [parte, setParte] = useState(soy !== 'colaborador' ? 'lider' : ev.lider_lista ? 'cierre' : 'auto')
@@ -375,6 +375,7 @@ export default function EvaluacionDetalle({ ev, lista, soy = 'rrhh', todas, onVo
     onGuardado()
   }
   const guardar = async () => {
+    if (vistaPrevia) return
     if (!esRrhh) { guardarMiParte(); return }
     if ((listas.lider_lista || feedback) && faltan.length) { pedirFaltantes(); return }
     const respondio = !!auto.comentarios_finales?.trim()
@@ -395,7 +396,7 @@ export default function EvaluacionDetalle({ ev, lista, soy = 'rrhh', todas, onVo
     setMensaje({ texto: 'Guardado' })
     onGuardado()
   }
-  const volver = () => { if (!hayCambios || confirm('Hay cambios sin guardar. ¿Salir igual?')) onVolver() }
+  const volver = () => { if (!hayCambios || vistaPrevia || confirm('Hay cambios sin guardar. ¿Salir igual?')) onVolver() }
   const bajar = async () => {
     if (hayCambios && !esRrhh) { setMensaje({ error: true, texto: 'Guardá los cambios antes de bajar el PDF.' }); return }
     try { await bajarPdfEvaluacion({ ...ev, ...listas, datos_lider: lider, datos_auto: auto, fecha_feedback: feedback }, competencias) }
@@ -415,9 +416,9 @@ export default function EvaluacionDetalle({ ev, lista, soy = 'rrhh', todas, onVo
           <p className="text-xs text-ink-2">{[nombreEvaluacion(ev), ev.puesto, ev.area, ev.lider && `Líder: ${ev.lider}`].filter(Boolean).join(' · ')}</p>
         </div>
         {mensaje && <span role="status" className={`text-sm ${mensaje.error ? 'text-red-600' : 'text-green-700'}`}>{mensaje.texto}</span>}
-        {hayCambios && <span className="text-xs text-orange-700">Sin guardar</span>}
+        {hayCambios && <span className="text-xs text-orange-700">{vistaPrevia ? 'Vista previa: no se guarda' : 'Sin guardar'}</span>}
         <button onClick={bajar} className="flex items-center gap-1.5 border border-line hover:border-brand-300 text-gray-700 text-sm font-medium px-3 py-2 rounded-lg"><FileText className="w-4 h-4" />PDF</button>
-        {!cerrada && <button onClick={guardar} disabled={!hayCambios || guardando} className="flex items-center gap-1.5 bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium px-4 py-2 rounded-lg disabled:opacity-50"><Save className="w-4 h-4" />{guardando ? 'Guardando...' : 'Guardar'}</button>}
+        {!cerrada && <button onClick={guardar} disabled={!hayCambios || guardando || vistaPrevia} className="flex items-center gap-1.5 bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium px-4 py-2 rounded-lg disabled:opacity-50"><Save className="w-4 h-4" />{guardando ? 'Guardando...' : 'Guardar'}</button>}
       </div>
 
       <div className="flex gap-2 flex-wrap">

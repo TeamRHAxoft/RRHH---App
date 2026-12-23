@@ -6,23 +6,25 @@ import { autocompletar, bajarPdfFormulario } from '../../lib/formularios'
 import CompletarFormulario from './CompletarFormulario'
 import Titulo from '../common/Titulo'
 
-/** Formularios de ingreso que le tocan a quien entró. La base manda solo esos. */
-export default function MisFormularios() {
+/** Formularios de ingreso que le tocan a quien entró. La base manda solo esos.
+    vistaPrevia: los de otra persona, cuando RRHH mira como ella; ahí no se guarda nada. */
+export default function MisFormularios({ vistaPrevia }) {
   const [filas, setFilas] = useState(null)
   const [error, setError] = useState('')
   const [abierto, setAbierto] = useState(null)
   const cargar = useCallback(async () => {
-    const { data, error: e } = await supabase.rpc('mis_formularios', {})
+    const { data, error: e } = vistaPrevia ? { data: vistaPrevia } : await supabase.rpc('mis_formularios', {})
     // PGRST202: todavía no se corrió formularios_ingreso.sql
     setError(e && e.code !== 'PGRST202' ? `No se pudieron cargar los formularios: ${e.message}` : '')
     setFilas(data || [])
-  }, [])
+  }, [vistaPrevia])
   useEffect(() => { const t = setTimeout(cargar, 0); return () => clearTimeout(t) }, [cargar])
 
   const f = filas?.find((x) => x.id === abierto)
   const tituloDe = (x) => ENVIOS.find((e) => e.id === x.tipo)?.titulo
   const personaDe = (x) => [x.persona, x.puesto, x.ingreso && `ingreso ${fecha(x.ingreso)}`].filter(Boolean).join(' · ')
   const guardar = async (respuestas, terminado) => {
+    if (vistaPrevia) throw new Error('Es una vista previa: no se guarda nada.')
     const { error: e } = await supabase.rpc('guardar_mi_formulario', { envio: f.id, respuestas, terminado })
     if (e) throw new Error(e.message)
     await cargar()
@@ -50,7 +52,7 @@ export default function MisFormularios() {
       {f && <CompletarFormulario key={f.id} titulo={tituloDe(f)} persona={personaDe(f)} intro={f.intro} campos={f.campos} terminado={f.terminado}
         respuestas={f.terminado ? f.respuestas : autocompletar(f.campos, f.respuestas, f.datos)}
         nota={f.terminado ? `Completado por ${f.por} el ${fecha(f.el)}.` : ''}
-        onGuardar={guardar} onClose={() => setAbierto(null)}
+        vistaPrevia={!!vistaPrevia} onGuardar={guardar} onClose={() => setAbierto(null)}
         onPdf={() => bajarPdfFormulario({ ...f, titulo: tituloDe(f), persona: personaDe(f), respuestas: f.terminado ? f.respuestas : autocompletar(f.campos, f.respuestas, f.datos) })} />}
     </div>
   )

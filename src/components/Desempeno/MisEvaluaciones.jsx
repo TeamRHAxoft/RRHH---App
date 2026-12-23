@@ -5,23 +5,24 @@ import { calcular, competenciasDe, esPrueba, estadoDe, mostrar, nombreEvaluacion
 import EvaluacionDetalle from './EvaluacionDetalle'
 import Titulo from '../common/Titulo'
 
-/** Lo que ven líderes y colaboradores: las evaluaciones de su equipo y las propias. La base manda solo esas. */
-export default function MisEvaluaciones({ acceso }) {
+/** Lo que ven líderes y colaboradores: las evaluaciones de su equipo y las propias. La base manda solo esas.
+    vistaPrevia: las filas de otra persona, cuando RRHH mira como ella; ahí no se guarda nada. */
+export default function MisEvaluaciones({ acceso, vistaPrevia }) {
   const [filas, setFilas] = useState(null)
   const [lista, setLista] = useState([])
   const [error, setError] = useState('')
   const [abierta, setAbierta] = useState(null)
 
   const cargar = useCallback(async () => {
-    const [e, c] = await Promise.all([supabase.rpc('mis_evaluaciones', {}), supabase.from('evaluacion_competencias').select('*').order('orden')])
+    const [e, c] = await Promise.all([vistaPrevia ? { data: vistaPrevia } : supabase.rpc('mis_evaluaciones', {}), supabase.from('evaluacion_competencias').select('*').order('orden')])
     const err = e.error || c.error
     setError(err ? `No se pudieron cargar las evaluaciones: ${err.message}` : '')
     setFilas(e.data || []); setLista(c.data || [])
-  }, [])
+  }, [vistaPrevia])
   useEffect(() => { const t = setTimeout(cargar, 0); return () => clearTimeout(t) }, [cargar])
 
   const actual = filas?.find((f) => f.id === abierta)
-  if (actual) return <div className="p-6"><EvaluacionDetalle key={actual.id} ev={actual} lista={lista} soy={actual.soy} todas={filas} onVolver={() => setAbierta(null)} onGuardado={cargar} /></div>
+  if (actual) return <div className="p-6"><EvaluacionDetalle key={actual.id} ev={actual} lista={lista} soy={actual.soy} vistaPrevia={!!vistaPrevia} todas={filas} onVolver={() => setAbierta(null)} onGuardado={cargar} /></div>
 
   const deMi = (ev) => ev.soy === 'colaborador'
   const grupos = [

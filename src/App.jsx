@@ -1,4 +1,4 @@
-import { useState, useEffect, Fragment } from 'react'
+import { useState, useEffect, useCallback, Fragment } from 'react'
 import { supabase, vieneDeRecuperacion } from './lib/supabase'
 import Login from './components/Auth/Login'
 import Header, { ChangePasswordModal } from './components/Layout/Header'
@@ -21,6 +21,7 @@ import { tenue } from './lib/colores'
 import MisEvaluaciones from './components/Desempeno/MisEvaluaciones'
 import MisFormularios from './components/Ingresos/MisFormularios'
 import { cargarAcceso, solapasDe } from './lib/accesos'
+import VerComoBarra from './components/Layout/VerComoBarra'
 import ListasProvider from './components/common/ListasProvider'
 import { PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 
@@ -52,6 +53,8 @@ function AppInterna() {
   const [activeTab, setActiveTab] = useState('home')
   const [acceso, setAcceso] = useState(null) // { rol, nombre } o { error }
   const [recuperando, setRecuperando] = useState(vieneDeRecuperacion)
+  const [vista, setVista] = useState(null) // RRHH mirando como otra persona: { rol, email, volverA }
+  const [datosVista, setDatosVista] = useState(null)
   const [menuChico, setMenuChico] = useState(() => localStorage.getItem('menuChico') === '1')
   const alternarMenu = () => setMenuChico((v) => { localStorage.setItem('menuChico', v ? '0' : '1'); return !v })
 
@@ -81,6 +84,8 @@ function AppInterna() {
     return () => { vivo = false }
   }, [userId, userEmail])
 
+  const cambiarVista = useCallback((v) => { setDatosVista(null); setVista((a) => ({ ...a, ...v, email: v.email })) }, [])
+
   if (loading || (session && acceso?.de !== userEmail)) {
     return (
       <div className="min-h-screen bg-brand-50 flex items-center justify-center">
@@ -94,14 +99,18 @@ function AppInterna() {
 
   if (!acceso.rol) return <SinAcceso error={acceso.error} email={userEmail} />
 
-  const esRrhh = acceso.rol === 'rrhh'
-  const tabs = solapasDe(acceso.rol, TABS, TABS_OTROS)
+  const mirando = acceso.rol === 'rrhh' ? vista : null
+  const ve = mirando ? { rol: mirando.rol, nombre: datosVista?.nombre || '' } : acceso
+  const esRrhh = ve.rol === 'rrhh'
+  const tabs = solapasDe(ve.rol, TABS, TABS_OTROS)
+  const verComo = (rol, email) => { setDatosVista(null); setVista({ rol, email, volverA: activeTab }); setActiveTab('desempeno') }
+  const salirDeVista = () => { setActiveTab(vista.volverA); setVista(null); setDatosVista(null) }
   const Listas = esRrhh ? ListasProvider : Fragment // los desplegables editables son de RRHH
 
   return (
     <Listas>
     <div className="min-h-screen flex flex-col bg-[#F7FAFC]">
-      <Header user={session.user} acceso={acceso} tabs={tabs} activeTab={activeTab} onTabChange={setActiveTab} />
+      <Header user={session.user} acceso={ve} vistaPrevia={!!mirando} onVerComo={verComo} tabs={tabs} activeTab={activeTab} onTabChange={setActiveTab} />
       {recuperando && (
         <ChangePasswordModal
           titulo="Elegí tu nueva contraseña"
@@ -109,6 +118,8 @@ function AppInterna() {
           onClose={() => setRecuperando(false)}
         />
       )}
+
+      {mirando && <VerComoBarra vista={mirando} onCambiar={cambiarVista} onDatos={setDatosVista} onSalir={salirDeVista} />}
 
       <div className="flex-1 flex min-h-0">
         <aside className={`hidden lg:flex flex-col shrink-0 bg-white border-r border-line transition-all duration-200 ${menuChico ? 'w-[4.5rem]' : 'w-60'}`}>
@@ -160,9 +171,9 @@ function AppInterna() {
         {activeTab === 'eventos' && <EventosView />}
         {activeTab === 'iso' && <IsoView user={session.user} />}
         {activeTab === 'recursos' && <RecursosView user={session.user} />}
-        </>) : (<>
-        {activeTab === 'desempeno' && <MisEvaluaciones acceso={acceso} />}
-        {activeTab === 'formularios' && <MisFormularios />}
+        </>) : mirando && !datosVista ? <p className="p-6 text-sm text-ink-2">Cargando...</p> : (<>
+        {activeTab === 'desempeno' && <MisEvaluaciones key={mirando?.email} acceso={ve} vistaPrevia={mirando && datosVista.evaluaciones} />}
+        {activeTab === 'formularios' && <MisFormularios key={mirando?.email} vistaPrevia={mirando && datosVista.formularios} />}
         {activeTab === 'onboarding' && <OnboardingView soloLectura />}
         {activeTab === 'organigrama' && <OrganigramaView soloLectura />}
         {activeTab === 'recursos' && <RecursosView user={session.user} soloLectura />}

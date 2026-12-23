@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../../lib/supabase'
-import { X, Users, Trash2, Plus } from 'lucide-react'
+import { X, Users, Trash2, Plus, Eye } from 'lucide-react'
 import { ROLES, leerPersonas } from '../../lib/accesos'
 import { normalizar } from '../../lib/evaluacionPersonal'
 
 const input = 'border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-400 bg-white'
 
 /** RRHH decide quién entra a la app y como qué. "ayuda" explica cómo entra cada persona por primera vez. */
-export default function AccesosModal({ miEmail, ayuda, onClose }) {
+export default function AccesosModal({ miEmail, ayuda, onVerComo, onClose }) {
   const [lista, setLista] = useState(null)
   const [evals, setEvals] = useState([])
   const [texto, setTexto] = useState('')
@@ -121,6 +121,7 @@ export default function AccesosModal({ miEmail, ayuda, onClose }) {
                   </div>
                   {p.email === yo ? <span className="text-sm text-ink-2">RRHH (vos)</span> : (
                     <>
+                      {p.rol !== 'rrhh' && <button onClick={() => onVerComo(p)} aria-label={`Ver la app como ${p.nombre}`} title="Ver la app como esta persona" className="p-1.5 text-gray-400 hover:text-brand-600"><Eye className="w-4 h-4" /></button>}
                       <select value={p.rol} disabled={ocupado} onChange={(e) => cambiarRol(p, e.target.value)} aria-label={`Acceso de ${p.nombre}`} className={`${input} py-1.5`}>{ROLES.map((r) => <option key={r.id} value={r.id}>{r.nombre}</option>)}</select>
                       <button onClick={() => quitar(p)} disabled={ocupado} aria-label={`Sacar el acceso a ${p.nombre}`} title="Sacar el acceso" className="p-1.5 text-gray-400 hover:text-red-500"><Trash2 className="w-4 h-4" /></button>
                     </>
