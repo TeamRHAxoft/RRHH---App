@@ -236,7 +236,7 @@ export function preguntasDeBloques(bloques, tipoEnvio) {
       if (!c) continue
       if (sigue && conCasillas.test(sigue) && !conCasillas.test(c)) { const { ops } = casillas(sigue); if (ops.length) { agregarCasillas(sinAdornos(c.replace(NUMERADA, '')), ops); k++; continue } }
       if (conCasillas.test(c) || b.fila[k].includes('\n')) { b.fila[k].split('\n').forEach((t) => parrafo(t)); continue }
-      if (sigue === undefined && k && !/[:?]$/.test(c) && !LINEA.test(c)) continue // el valor de la celda anterior
+      if (sigue === undefined && k && una[k - 1] && !/[:?]$/.test(c) && !LINEA.test(c)) continue // el valor de la celda anterior
       preguntar(c, true)
       if (sigue && !/[:?]\s*$/.test(sigue) && !LINEA.test(sigue) && /[:?]\s*$/.test(c)) k++ // ya venía con una respuesta: no es una pregunta
     }
