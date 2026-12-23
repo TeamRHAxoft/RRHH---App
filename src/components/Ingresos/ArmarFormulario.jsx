@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import { ArrowDown, ArrowUp, ClipboardPaste, Plus, Trash2, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, ClipboardPaste, Eye, ListChecks, Plus, Trash2, X } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
+import HojaFormulario from './HojaFormulario'
 import { TIPOS, DATOS, CONFIRMA, inicial, leerPreguntas, llevaOpciones, nuevoId } from '../../lib/formularios'
 
 const input = 'border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-400 bg-white'
@@ -19,8 +20,9 @@ export default function ArmarFormulario({ envio, formulario, propuesta, onClose,
   const mover = (i, d) => tocar((cs) => { const n = [...cs]; [n[i], n[i + d]] = [n[i + d], n[i]]; return n })
   const cerrar = () => { if (!cambio || confirm('Hay cambios sin guardar. ¿Cerrar igual?')) onClose() }
 
-  const guardar = async () => {
-    const listos = campos.map(({ lineas, ...c }) => {
+  const [viendo, setViendo] = useState(false)
+  const [prueba, setPrueba] = useState({})
+  const limpios = () => campos.map(({ lineas, ...c }) => {
       const r = { id: c.id, tipo: c.tipo, texto: c.texto.trim() }
       if (c.ayuda?.trim()) r.ayuda = c.ayuda.trim()
       if (c.obligatorio && c.tipo !== 'titulo') r.obligatorio = true
@@ -28,6 +30,8 @@ export default function ArmarFormulario({ envio, formulario, propuesta, onClose,
       if (llevaOpciones(c.tipo)) r.opciones = [...new Set(lineas.split('\n').map((o) => o.trim()).filter(Boolean))]
       return r
     })
+  const guardar = async () => {
+    const listos = limpios()
     const sinTexto = listos.findIndex((c) => !c.texto)
     const sinOpciones = listos.find((c) => c.opciones && c.opciones.length < 2)
     if (sinTexto >= 0) { setError(`Falta escribir la pregunta ${sinTexto + 1}.`); return }
@@ -41,7 +45,7 @@ export default function ArmarFormulario({ envio, formulario, propuesta, onClose,
 
   return (
     <div className="fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center z-50 p-4">
-      <div role="dialog" aria-label={`Preguntas de ${envio.titulo}`} className="bg-white rounded-2xl shadow-xl w-full max-w-3xl max-h-[92vh] flex flex-col">
+      <div role="dialog" aria-label={`Preguntas de ${envio.titulo}`} className="bg-white rounded-2xl shadow-xl w-full max-w-4xl max-h-[92vh] flex flex-col">
         <div className="flex items-start justify-between p-5 border-b">
           <div><h3 className="font-bold text-ink">Preguntas de «{envio.titulo}»</h3><p className="text-sm text-ink-2">Lo completa {envio.para === 'lider' ? 'el líder' : 'el colaborador'} desde la app. Sirve para todos los ingresos.</p></div>
           <button onClick={cerrar} aria-label="Cerrar" className="text-gray-400 hover:text-gray-600"><X className="w-5 h-5" /></button>
@@ -54,6 +58,7 @@ export default function ArmarFormulario({ envio, formulario, propuesta, onClose,
               {formulario && <p>Al guardar, reemplazan las {formulario.campos.filter((c) => c.tipo !== 'titulo').length} preguntas que tenías. Los formularios ya terminados no cambian.</p>}
             </div>
           )}
+          {viendo ? <HojaFormulario campos={limpios()} intro={intro} valores={{ ...Object.fromEntries(campos.filter((c) => c.tipo === 'dato').map((c) => [c.id, 'Se completa solo'])), ...prueba }} onChange={(id, v) => setPrueba((x) => ({ ...x, [id]: v }))} /> : <>
           <label className="block text-sm font-medium text-gray-700">Texto de presentación (opcional)
             <textarea rows={2} maxLength={3000} value={intro} onChange={(e) => { setIntro(e.target.value); setCambio(true) }} className={`${input} w-full mt-1 font-normal`} /></label>
           <ol className="space-y-3">
@@ -93,9 +98,11 @@ export default function ArmarFormulario({ envio, formulario, propuesta, onClose,
               </div>
             </div>
           )}
+          </>}
         </div>
-        <div className="border-t p-4 flex items-center justify-end gap-3">
-          {error && <p role="alert" className="text-sm text-red-600 mr-auto">{error}</p>}
+        <div className="border-t p-4 flex flex-wrap items-center justify-end gap-3">
+          <button type="button" onClick={() => setViendo(!viendo)} className="mr-auto flex items-center gap-1.5 border border-brand-600 text-brand-600 rounded-lg px-4 py-2 text-sm font-medium hover:bg-brand-50">{viendo ? <ListChecks className="w-4 h-4" /> : <Eye className="w-4 h-4" />}{viendo ? 'Volver a las preguntas' : 'Ver cómo queda'}</button>
+          {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
           <button type="button" onClick={cerrar} className="border border-gray-300 text-gray-700 rounded-lg px-4 py-2 text-sm hover:bg-gray-50">Cancelar</button>
           <button type="button" disabled={guardando} onClick={guardar} className="bg-brand-600 hover:bg-brand-700 text-white rounded-lg px-5 py-2 text-sm font-medium disabled:opacity-50">{guardando ? 'Guardando...' : 'Guardar'}</button>
         </div>
