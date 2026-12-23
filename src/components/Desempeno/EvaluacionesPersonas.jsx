@@ -230,7 +230,7 @@ export default function EvaluacionesPersonas({ year, areas }) {
                       <div className="flex items-center justify-end gap-3 text-gray-400">
                         <button onClick={() => setAbierta(ev.id)} aria-label={`${est.texto === 'Completa' ? 'Ver' : 'Completar'} evaluación de ${ev.colaborador}`}
                           className={`flex items-center gap-1.5 whitespace-nowrap text-sm font-semibold px-3 py-1.5 rounded-lg border border-[#8B5CF6] ${est.texto === 'Completa' ? 'bg-white text-[#6D28D9] hover:bg-[#8B5CF6]/10' : 'bg-[#8B5CF6] text-white hover:bg-[#7C3AED]'}`}>
-                          {est.texto === 'Completa' ? <><Eye className="w-4 h-4" />Ver evaluación</> : <><ClipboardCheck className="w-4 h-4" />Completar evaluación</>}
+                          {est.texto === 'Completa' ? <><Eye className="w-4 h-4" />Ver</> : <><ClipboardCheck className="w-4 h-4" />Completar</>}
                         </button>
                         {est.texto !== 'Completa' && <button onClick={() => setAvisar(ev)} aria-label={`Avisar por mail: ${ev.colaborador}`} title="Avisar por mail" className="flex items-center gap-1.5 whitespace-nowrap text-sm font-medium px-3 py-1.5 rounded-lg border border-line text-gray-700 hover:border-brand-300 hover:text-brand-600"><Mail className="w-4 h-4" />Mail</button>}
                         <button onClick={() => setEditar(ev)} aria-label={`Editar datos de ${ev.colaborador}`} className="hover:text-brand-600"><Pencil className="w-4 h-4" /></button>

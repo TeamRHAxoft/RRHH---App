@@ -120,7 +120,7 @@ export function estadoDe(ev) {
 /** Los mails que tiene sentido mandar según lo que falta; primero, el más urgente. Al líder se le juntan todas las que debe de ese año. */
 export function avisosDe(ev, filas, app) {
   if (estadoDe(ev).texto === 'Completa') return []
-  const cuerpo = (nombre, texto) => `Hola${nombre ? ` ${nombre}` : ''}:\n\n${texto}\n\nSe completa en la app: ${app}\nEntrá con tu usuario y abrí «Evaluación de Desempeño» en el menú.\n\nGracias,\nRecursos Humanos`
+  const cuerpo = (nombre, texto) => `Hola${nombre ? ` ${nombre.split(',').reverse().map((x) => x.trim()).join(' ')}` : ''}:\n\n${texto}\n\nSe completa en la app: ${app}\nEntrá con tu usuario y abrí «Evaluación de Desempeño» en el menú.\n\nGracias,\nRecursos Humanos`
   const alColaborador = { para: 'colaborador', nombre: ev.colaborador }
   if (ev.lider_lista) {
     return [{ ...alColaborador, id: 'responder', titulo: 'Al colaborador: leer y responder', asunto: `Tu ${nombreEvaluacion(ev)}`,
