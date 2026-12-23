@@ -21,6 +21,7 @@ const ESTILO = {
   espera: ['bg-white text-ink-2 border-line', Clock],
   nada: ['bg-white text-ink-3 border-line', Minus],
 }
+const BOTON = 'flex items-center justify-center gap-1.5 rounded-md py-1.5 text-xs font-semibold'
 
 async function subir(archivo, carpeta) {
   if (archivo.size > MAX_MB * 1024 * 1024) throw new Error(`El archivo supera los ${MAX_MB} MB.`)
@@ -49,7 +50,7 @@ function Archivo({ a, onBorrar, onLeer, leyendo, rearmar }) {
   )
 }
 
-function Plantillas({ envio, archivos, formularios, personas, recargar, onArmar, onCompletar, onVer }) {
+function Plantillas({ envio, archivos, formularios, recargar, onArmar, onVer }) {
   const formulario = formularios?.find((f) => f.tipo === envio.id)
   const [subiendo, setSubiendo] = useState(false)
   const [enlace, setEnlace] = useState(null) // null = cerrado
@@ -133,12 +134,6 @@ function Plantillas({ envio, archivos, formularios, personas, recargar, onArmar,
               <span className="flex items-center gap-1.5 bg-brand-600 group-hover:bg-brand-700 text-white text-sm font-semibold rounded-lg px-4 py-2 shadow"><Eye className="w-4 h-4" />Ver lo que recibe {recibe}</span>
             </button>
           </div>
-          <label className="text-sm font-semibold text-ink">Completar o descargar
-            <select value="" disabled={!personas.length} onChange={(e) => onCompletar(personas.find((p) => p.id === e.target.value))} aria-label={`Completar ${envio.titulo}`} className={`${input} mt-1`}>
-              <option value="">{personas.length ? 'Elegí a la persona' : 'Todavía no hay ingresos'}</option>
-              {personas.map((p) => <option key={p.id} value={p.id}>{p.nombre_apellido}</option>)}
-            </select>
-          </label>
           {error && <p role="alert" className="text-xs text-red-600">{error}</p>}
           <div className="mt-auto border-t border-line pt-3 space-y-3">
             <button onClick={() => onArmar()} className={`${secundario} w-full`}><Pencil className="w-4 h-4" />Editar las preguntas</button>
@@ -239,13 +234,13 @@ function EnvioModal({ persona, envio, registro, archivos, conFormulario, tieneAc
         </div>
         <form onSubmit={guardar} className="p-5 space-y-5">
           <div className="space-y-2">
-            {paso(1, conFormulario ? 'Formulario en la app' : hayArchivo || !enlaces.length ? 'Descargá el archivo' : 'Revisá el formulario')}
+            {paso(1, conFormulario ? 'Mirá o completá el formulario' : hayArchivo || !enlaces.length ? 'Descargá el archivo' : 'Revisá el formulario')}
             {conFormulario && <button type="button" onClick={onFormulario} className="flex items-center gap-1.5 border border-brand-600 text-brand-600 hover:bg-brand-50 text-sm font-medium px-4 py-2 rounded-lg">
-              {terminado ? <FileText className="w-4 h-4" /> : <ClipboardCheck className="w-4 h-4" />}{terminado ? 'Ver respuestas y descargar PDF' : registro?.formulario ? 'Seguir el borrador' : 'Ver o completar el formulario'}</button>}
+              {terminado ? <FileText className="w-4 h-4" /> : <ClipboardCheck className="w-4 h-4" />}{terminado ? 'Ver respuestas y descargar PDF' : registro?.formulario ? 'Seguir el borrador' : 'Abrir el formulario'}</button>}
             {conFormulario && !terminado && !tieneAcceso(envio.para, alLider ? form.lider : persona.nombre_apellido, form.mail)
               && <p className="text-sm text-yellow-800 bg-yellow-50 rounded-lg px-3 py-2">{alLider ? form.lider || 'El líder' : persona.nombre_apellido} todavía no tiene acceso{alLider ? ' de Líder' : ''} a la app con ese nombre o mail. Dáselo desde el ícono Accesos, o completalo vos.</p>}
             {conFormulario && !archivos.length ? null : archivos.length ? <ul className="space-y-2">{archivos.map((a) => <Archivo key={a.id} a={a} />)}</ul>
-              : <p className="text-sm text-yellow-800 bg-yellow-50 rounded-lg px-3 py-2">Todavía no hay archivo ni enlace. Se carga una sola vez, arriba en «{envio.titulo}».</p>}
+              : <p className="text-sm text-yellow-800 bg-yellow-50 rounded-lg px-3 py-2">Todavía no hay archivo ni enlace. Se carga una sola vez, en «Preparar formularios y archivos».</p>}
           </div>
           <div className="space-y-2">
             {paso(2, `Mandalo por mail ${alLider ? 'al líder' : 'al colaborador'}`)}
@@ -253,11 +248,11 @@ function EnvioModal({ persona, envio, registro, archivos, conFormulario, tieneAc
               {alLider && <label className="text-sm font-medium text-gray-700">Líder<input value={form.lider} maxLength={200} onChange={(e) => set({ lider: e.target.value })} className={`${input} mt-1`} /></label>}
               <label className="text-sm font-medium text-gray-700">{alLider ? 'Mail del líder' : 'Mail del colaborador'}<input type="email" value={form.mail} maxLength={200} onChange={(e) => set({ mail: e.target.value })} className={`${input} mt-1`} /></label>
             </div>
-            <a href={enlaceMail(envio.id, persona, { mail: form.mail.trim(), lider: form.lider.trim(), enlaces, enApp: conFormulario && window.location.origin })} className="inline-flex items-center gap-1.5 bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium px-4 py-2 rounded-lg"><Mail className="w-4 h-4" />Abrir mail con el texto listo</a>
-            <p className="text-xs text-ink-2">Se abre tu programa de mail. {(conFormulario || enlaces.length > 0) && 'El enlace al formulario ya va en el texto. '}{conFormulario && `${alLider ? 'El líder' : 'El colaborador'} lo ve en la app cuando marcás abajo que lo enviaste. `}{hayArchivo && !conFormulario && 'Adjuntá ahí el archivo que descargaste.'}</p>
+            <a href={enlaceMail(envio.id, persona, { mail: form.mail.trim(), lider: form.lider.trim(), enlaces, enApp: conFormulario && window.location.origin })} onClick={() => !form.enviado && set({ enviado: true, enviadoEl: hoy() })} className="inline-flex items-center gap-1.5 bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium px-4 py-2 rounded-lg"><Mail className="w-4 h-4" />Abrir mail con el texto listo</a>
+            <p className="text-xs text-ink-2">Se abre tu programa de mail. {(conFormulario || enlaces.length > 0) && 'El enlace al formulario ya va en el texto. '}{conFormulario && `${alLider ? 'El líder' : 'El colaborador'} lo ve en la app cuando tocás Guardar con «Ya lo envié» marcado. `}{hayArchivo && !conFormulario && 'Adjuntá ahí el archivo que descargaste.'}</p>
           </div>
           <div className="space-y-2">
-            {paso(3, 'Dejalo registrado')}
+            {paso(3, 'Guardalo como enviado')}
             <div className="flex items-center gap-3 flex-wrap min-h-10">
               <label className="flex items-center gap-2 text-sm text-gray-700"><input type="checkbox" checked={form.enviado} onChange={(e) => set({ enviado: e.target.checked, enviadoEl: e.target.checked ? form.enviadoEl || hoy() : '' })} />Ya lo envié</label>
               {form.enviado && <input type="date" aria-label="Fecha de envío" max={hoy()} value={form.enviadoEl} onChange={(e) => set({ enviadoEl: e.target.value })} className={`${input} !w-40`} />}
@@ -284,7 +279,7 @@ function EnvioModal({ persona, envio, registro, archivos, conFormulario, tieneAc
           {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
           <div className="flex gap-3">
             <button type="button" onClick={onClose} className="flex-1 border border-gray-300 text-gray-700 rounded-lg py-2 text-sm hover:bg-gray-50">Cancelar</button>
-            <button disabled={guardando} className="flex-1 bg-brand-600 hover:bg-brand-700 text-white rounded-lg py-2 text-sm font-medium disabled:opacity-50">{guardando ? 'Guardando...' : 'Guardar'}</button>
+            <button disabled={guardando} className="flex-1 bg-brand-600 hover:bg-brand-700 text-white rounded-lg py-2 text-sm font-medium disabled:opacity-50">{guardando ? 'Guardando...' : form.enviado && !previo.enviado ? 'Guardar como enviado' : 'Guardar'}</button>
           </div>
         </form>
       </div>
@@ -316,25 +311,37 @@ function FormularioDe({ persona, envio, registro, formulario, onClose, recargar 
     onPdf={() => bajarPdfFormulario({ titulo: envio.titulo, persona: quien, campos, intro, respuestas, terminado: f.terminado, por: f.por, el: f.el })} />
 }
 
+/** Lo que se hace al tocar cada recuadro del listado. */
+function accion(clave, envio) {
+  if (clave === 'enviar' || clave === 'vencido') return <span className={`${BOTON} bg-brand-600 text-white`}><Send className="w-3.5 h-3.5" />Enviar</span>
+  if (clave === 'espera') return <span className={`${BOTON} border border-gray-300 text-ink-2`}>Enviar antes</span>
+  if (clave === 'enviado') return <span className={`${BOTON} border border-blue-300 bg-white`}>Ver o reenviar</span>
+  if (clave === 'listo') return <span className={`${BOTON} border border-green-300 bg-white`}>{envio.responde ? 'Ver la respuesta' : 'Ver'}</span>
+  return null
+}
+
 export default function EnviosIngreso({ datos, personas, year, recargar }) {
   const [abierto, setAbierto] = useState(null) // { persona, envio }
   const [armar, setArmar] = useState(null) // { envio, propuesta }
   const [completar, setCompletar] = useState(null) // { persona, envio }
   const [ver, setVer] = useState(null) // envio
+  const [parte, setParte] = useState('enviar')
   if (!datos) return <p className="text-sm text-ink-2 py-10 text-center">Cargando...</p>
   if (datos.error) return <p className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">No se pudieron cargar los envíos: {datos.error}</p>
   const formularioDe = (id) => datos.formularios?.find((f) => f.tipo === id)
   const deTipo = (id) => datos.archivos.filter((a) => a.tipo === id)
   return (
-    <div className="space-y-5">
-      <div>
-        <h2 className="font-bold text-ink">Archivos para enviar</h2>
-        <p className="text-sm text-ink-2 mb-3">Se arman una sola vez y sirven para todos los ingresos.</p>
-        <div className="grid items-start md:grid-cols-2 xl:grid-cols-3 gap-4">{ENVIOS.map((e) => <Plantillas key={e.id} envio={e} archivos={deTipo(e.id)} formularios={datos.formularios} personas={personas.filter((p) => aplica(p, e))} onCompletar={(persona) => persona && setCompletar({ persona, envio: e })} onArmar={(propuesta) => setArmar({ envio: e, propuesta })} onVer={() => setVer(e)} recargar={recargar} />)}</div>
+    <div className="space-y-4">
+      <div role="group" aria-label="Qué querés hacer" className="inline-flex flex-wrap gap-1 bg-gray-100 rounded-xl p-1">
+        {[['enviar', 'Enviar a las personas', Send], ['preparar', 'Preparar formularios y archivos', Pencil]].map(([id, t, Icono]) => (
+          <button key={id} onClick={() => setParte(id)} aria-pressed={parte === id} className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold ${parte === id ? 'bg-white text-brand-700 shadow-sm' : 'text-ink-2 hover:text-ink'}`}><Icono className="w-4 h-4" />{t}</button>
+        ))}
       </div>
-      <div>
-        <h2 className="font-bold text-ink">Envíos por persona</h2>
-        <p className="text-sm text-ink-2 mb-3">Tocá un recuadro para mandarlo o registrar la respuesta. En amarillo, lo que hay que enviar; en rojo, lo que se pasó de fecha.</p>
+      {parte === 'preparar' ? <div>
+        <p className="text-sm text-ink-2 mb-3">Acá se arma lo que se manda. Se hace una sola vez y sirve para todos los ingresos.</p>
+        <div className="grid items-start md:grid-cols-2 xl:grid-cols-3 gap-4">{ENVIOS.map((e) => <Plantillas key={e.id} envio={e} archivos={deTipo(e.id)} formularios={datos.formularios} onArmar={(propuesta) => setArmar({ envio: e, propuesta })} onVer={() => setVer(e)} recargar={recargar} />)}</div>
+      </div> : <div>
+        <p className="text-sm text-ink-2 mb-3">Buscá a la persona y tocá <b>Enviar</b>. En amarillo, lo que hay que enviar; en rojo, lo que se pasó de fecha.</p>
         <div className="bg-white rounded-xl border border-line overflow-x-auto">
           <table className="w-full text-sm" style={{ minWidth: 960 }}>
             <thead><tr className="text-left text-xs">{['Persona', ...ENVIOS.map((e) => e.titulo)].map((t) => <th key={t} className="px-3 py-2 bg-blue-600 text-white font-semibold">{t}</th>)}</tr></thead>
@@ -350,8 +357,9 @@ export default function EnviosIngreso({ datos, personas, year, recargar }) {
                       const [clase, Icono] = ESTILO[s.clave]
                       return (
                         <td key={e.id} className="px-3 py-3 w-[17%] !px-2">
-                          <button onClick={() => setAbierto({ persona: p, envio: e })} aria-label={`${e.titulo} de ${p.nombre_apellido}: ${s.texto}`} className={`w-full flex items-start gap-2 text-left text-xs font-medium rounded-lg border px-3 py-2 hover:shadow ${clase}`}>
-                            <Icono className="w-4 h-4 shrink-0" />{s.texto}
+                          <button onClick={() => setAbierto({ persona: p, envio: e })} aria-label={`${e.titulo} de ${p.nombre_apellido}: ${s.texto}`} className={`w-full text-left text-xs font-medium rounded-lg border px-2.5 py-2 space-y-2 hover:shadow ${clase}`}>
+                            <span className="flex items-start gap-2"><Icono className="w-4 h-4 shrink-0" />{s.texto}</span>
+                            {accion(s.clave, e)}
                           </button>
                         </td>
                       )
@@ -361,7 +369,7 @@ export default function EnviosIngreso({ datos, personas, year, recargar }) {
             </tbody>
           </table>
         </div>
-      </div>
+      </div>}
       {abierto && <EnvioModal {...abierto} registro={registroDe(datos.registros, abierto.persona, abierto.envio.id)} archivos={deTipo(abierto.envio.id)}
         conFormulario={!!formularioDe(abierto.envio.id) || !!registroDe(datos.registros, abierto.persona, abierto.envio.id)?.formulario} tieneAcceso={datos.tieneAcceso} onFormulario={() => { setCompletar(abierto); setAbierto(null) }} onClose={() => setAbierto(null)} recargar={recargar} />}
       {ver && <VistaPrevia envio={ver} formulario={formularioDe(ver.id)} archivos={deTipo(ver.id)} personas={personas.filter((p) => aplica(p, ver))} onClose={() => setVer(null)} />}
