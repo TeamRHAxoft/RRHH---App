@@ -1,6 +1,6 @@
 // Opciones de los desplegables. Se guardan en la tabla opciones_listas y se editan desde la app.
 import { createContext, useContext } from 'react'
-import { AREAS, AREAS_DESEMPENO, PUESTOS, SOLICITANTES, FUENTES_RECLUTAMIENTO } from './constants'
+import { AREAS, AREAS_DESEMPENO, PUESTOS, SOLICITANTES, FUENTES_RECLUTAMIENTO } from './constants.js'
 
 // usos: dónde está guardado cada valor, para corregirlo también ahí al cambiarle el nombre
 export const LISTAS = [
