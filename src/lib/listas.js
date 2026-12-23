@@ -4,9 +4,9 @@ import { AREAS, AREAS_DESEMPENO, PUESTOS, SOLICITANTES, FUENTES_RECLUTAMIENTO } 
 
 // usos: dónde está guardado cada valor, para corregirlo también ahí al cambiarle el nombre
 export const LISTAS = [
-  { id: 'area', titulo: 'Áreas', base: AREAS, usos: [['ingresos', 'area'], ['egresos', 'area'], ['searches', 'area'], ['promociones_internas', 'area_anterior'], ['promociones_internas', 'area_actual'], ['organigrama_personas', 'area']] },
-  { id: 'puesto', titulo: 'Puestos', base: PUESTOS, usos: [['ingresos', 'puesto'], ['egresos', 'puesto'], ['promociones_internas', 'puesto_anterior'], ['promociones_internas', 'puesto_actual']] },
-  { id: 'lider', titulo: 'Líderes / Quien lo solicita', base: SOLICITANTES, usos: [['ingresos', 'solicitado_por'], ['ingresos', 'lider'], ['searches', 'solicitante'], ['promociones_internas', 'lider_anterior'], ['promociones_internas', 'lider_actual']] },
+  { id: 'area', titulo: 'Áreas', base: AREAS, usos: [['ingresos', 'area'], ['egresos', 'area'], ['searches', 'area'], ['promociones_internas', 'area_anterior'], ['promociones_internas', 'area_actual'], ['organigrama_personas', 'area'], ['nomina', 'area']] },
+  { id: 'puesto', titulo: 'Puestos', base: PUESTOS, usos: [['ingresos', 'puesto'], ['egresos', 'puesto'], ['promociones_internas', 'puesto_anterior'], ['promociones_internas', 'puesto_actual'], ['nomina', 'puesto']] },
+  { id: 'lider', titulo: 'Líderes / Quien lo solicita', base: SOLICITANTES, usos: [['ingresos', 'solicitado_por'], ['ingresos', 'lider'], ['searches', 'solicitante'], ['promociones_internas', 'lider_anterior'], ['promociones_internas', 'lider_actual'], ['nomina', 'lider']] },
   { id: 'fuente', titulo: 'Fuentes de reclutamiento', base: FUENTES_RECLUTAMIENTO, usos: [['ingresos', 'fuente_reclutamiento'], ['candidates', 'fuente']] },
   // Las solapas de Seguimiento. Van en el orden en que se cargaron, no alfabético.
   { id: 'area_desempeno', titulo: 'Áreas de Desempeño', base: AREAS_DESEMPENO, enOrden: true, sql: 'areas_desempeno.sql', usos: [['evaluacion_desempeno', 'area'], ['evaluaciones_personales', 'area']],

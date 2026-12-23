@@ -26,6 +26,8 @@ function EditorListas({ inicial, filas, error, recargar, onRenombrar, onClose })
     try { await accion() } catch (e) { setAviso(e.message) }
     setOcupado(false)
   }
+  // Una tabla que todavía no se creó en Supabase no tiene nada para corregir
+  const okUso = (r) => { if (!['PGRST205', '42P01'].includes(r.error?.code)) ok(r) }
   const ok = ({ error: e }) => { if (e) throw new Error(`No se guardó: ${e.message}`) }
 
   const agregar = (e) => {
@@ -47,7 +49,7 @@ function EditorListas({ inicial, filas, error, recargar, onRenombrar, onClose })
     if (problema) { setAviso(problema); return }
     hacer(async () => {
       // Primero los registros y al final la opción: si algo se corta, se puede repetir
-      for (const [tabla, columna] of lista.usos) ok(await supabase.from(tabla).update({ [columna]: valor }).eq(columna, fila.valor))
+      for (const [tabla, columna] of lista.usos) okUso(await supabase.from(tabla).update({ [columna]: valor }).eq(columna, fila.valor))
       ok(await supabase.from('opciones_listas').update({ valor }).eq('id', fila.id))
       setEdicion(null)
       await recargar()

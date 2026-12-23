@@ -6,6 +6,7 @@ import WeeklyBoard from './components/Weekly/WeeklyBoard'
 import CalendarView from './components/Calendar/CalendarView'
 import BusquedasBoard from './components/Busquedas/BusquedasBoard'
 import IngresosView from './components/Ingresos/IngresosView'
+import NominaView from './components/Nomina/NominaView'
 import DesempenoView from './components/Desempeno/DesempenoView'
 import ClimaView from './components/Clima/ClimaView'
 import OnboardingView from './components/Onboarding/OnboardingView'
@@ -162,6 +163,7 @@ function AppInterna() {
         {activeTab === 'weekly' && <WeeklyBoard user={session.user} />}
         {activeTab === 'busquedas' && <BusquedasBoard />}
         {activeTab === 'ingresos' && <IngresosView />}
+        {activeTab === 'nomina' && <NominaView />}
         {activeTab === 'desempeno' && <DesempenoView />}
         {activeTab === 'clima' && <ClimaView user={session.user} />}
         {activeTab === 'promociones' && <PromocionesView />}
