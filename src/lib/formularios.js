@@ -67,6 +67,36 @@ export function mostrarRespuesta(c, v) {
 export const leerPreguntas = (texto) => texto.split(/\r?\n/).map((r) => r.replace(/\t+/g, ' ').replace(/^\s*(?:\d{1,2}\s*[.)-]+\s*|[•·*–-]\s+)/, '').trim().slice(0, 500)).filter(Boolean)
   .map((t) => ({ id: nuevoId(), tipo: 'parrafo', texto: t }))
 
+const CORTOS = ['dato', 'texto', 'fecha']
+const opcionesDe = (c) => (c.tipo === 'puntaje' ? ['1', '2', '3', '4', '5'] : ['opcion', 'varias'].includes(c.tipo) ? c.opciones || [] : [])
+const notaDe = (c) => (['texto', 'parrafo'].includes(c?.tipo) ? c.texto.match(/^(.{3,40}) de «.+»$/)?.[1] : '')
+/** Junta las preguntas como en un formulario en papel. Las que comparten opciones ("Screening", "Test"...) son una tabla,
+    con sus observaciones al costado. Bloques: titulo, datos, tabla { opciones, notas, filas: [{ c, nota }] }, declaracion y preguntas. */
+export function agrupar(campos) {
+  const bloques = []
+  for (let i = 0; i < campos.length; i++) {
+    const c = campos[i], ultimo = bloques.at(-1), ops = opcionesDe(c)
+    if (c.tipo === 'titulo') { bloques.push({ tipo: 'titulo', texto: c.texto }); continue }
+    if (ops.length && ops.length <= 5 && ops.every((o) => o.length <= 40)) {
+      const nota = notaDe(campos[i + 1]) ? campos[i + 1] : null, sigue = campos[i + (nota ? 2 : 1)]
+      const seguida = ultimo?.tipo === 'tabla' && ultimo.opciones.join('|') === ops.join('|')
+      if (seguida || nota || (sigue && opcionesDe(sigue).join('|') === ops.join('|'))) {
+        const t = seguida ? ultimo : { tipo: 'tabla', opciones: ops, notas: '', filas: [] }
+        t.notas ||= nota ? notaDe(nota) : ''
+        t.filas.push({ c, nota })
+        if (!seguida) bloques.push(t)
+        if (nota) i++
+        continue
+      }
+    }
+    const tipo = c.tipo === 'si_no' && c.texto.length > 100 ? 'declaracion' : CORTOS.includes(c.tipo) && c.texto.length <= 60 ? 'datos' : 'preguntas'
+    if (tipo === 'declaracion') bloques.push({ tipo, c })
+    else if (ultimo?.tipo === tipo) ultimo.campos.push(c)
+    else bloques.push({ tipo, campos: [c] })
+  }
+  return bloques
+}
+
 export async function bajarPdfFormulario({ titulo, persona, campos, intro, respuestas, terminado, por, el }) {
   const [{ jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')])
   const doc = new jsPDF({ unit: 'pt', format: 'a4' })
@@ -83,24 +113,50 @@ export async function bajarPdfFormulario({ titulo, persona, campos, intro, respu
   parrafo(persona, GRIS)
   if (intro?.trim()) { y += 4; parrafo(intro.trim(), TINTA) }
   y += 6
-  // Cada sección es una tabla: la pregunta a la izquierda y la respuesta a la derecha
-  const secciones = [{ titulo: '', campos: [] }]
-  campos.forEach((c) => (c.tipo === 'titulo' ? secciones.push({ titulo: c.texto, campos: [] }) : secciones.at(-1).campos.push(c)))
-  secciones.forEach((s) => {
-    if (!s.titulo && !s.campos.length) return
+  const NEGRO = [0, 0, 0], CELESTE = [222, 234, 246], AZUL = [189, 214, 238], ANCHO = W - 2 * M
+  const tabla = (opciones) => {
     autoTable(doc, {
-      startY: y, margin: { left: M, right: M, top: ARRIBA, bottom: 40 }, theme: 'grid', rowPageBreak: 'auto',
-      head: s.titulo ? [[{ content: s.titulo, colSpan: 2 }]] : undefined,
-      body: s.campos.map((c) => [c.texto, mostrarRespuesta(c, respuestas[c.id])]),
-      styles: { fontSize: 9.5, cellPadding: 6, textColor: TINTA, lineColor: [212, 226, 239], lineWidth: 0.5 },
-      headStyles: { fillColor: [31, 163, 223], textColor: 255 }, columnStyles: { 0: { cellWidth: 190, fontStyle: 'bold' } },
+      startY: y, margin: { left: M, right: M, top: ARRIBA, bottom: 40 }, theme: 'grid', rowPageBreak: 'avoid', ...opciones,
+      styles: { fontSize: 9, cellPadding: 5, textColor: TINTA, lineColor: NEGRO, lineWidth: 0.6, valign: 'middle', minCellHeight: 24, overflow: 'linebreak' },
+      headStyles: { fillColor: CELESTE, textColor: TINTA, fontStyle: 'bold', halign: 'center' },
     })
     y = doc.lastAutoTable.finalY + 14
-  })
-  if (y > H - 50) { doc.addPage(); y = ARRIBA + 12 }
-  doc.setFont('helvetica', 'normal'); doc.setFontSize(9)
-  y += 6
-  parrafo(terminado ? `Completado en la app por ${por || 'RRHH'} el ${fecha(el)}.` : 'Borrador: todavía no está terminado.', GRIS)
+  }
+  const etiqueta = (t) => ({ content: /[:?]$/.test(t) ? t : `${t}:`, styles: { fontStyle: 'bold', halign: 'center' } })
+  const valor = (c) => (vacia(respuestas[c.id]) ? '' : mostrarRespuesta(c, respuestas[c.id]))
+  let titular = ''
+  for (const b of agrupar(campos)) {
+    const cabeza = (columnas) => (titular ? [[{ content: titular, colSpan: columnas }]] : undefined)
+    if (b.tipo === 'titulo') { if (titular) tabla({ head: cabeza(1), body: [] }); titular = b.texto; continue }
+    if (b.tipo === 'datos') {
+      // De a dos por renglón. Puesto y Área van juntos
+      const pares = []
+      b.campos.forEach((c, k) => {
+        const antes = b.campos[k - 1]
+        if (c.dato === 'area' && antes?.dato === 'puesto') pares.splice(-1, 1, [`${antes.texto} y ${c.texto.toLowerCase()}`, [valor(antes), valor(c)].filter(Boolean).join(' · ')])
+        else pares.push([c.texto, valor(c)])
+      })
+      const filas = []
+      for (let k = 0; k < pares.length; k += 2) {
+        const [x, z] = [pares[k], pares[k + 1]]
+        filas.push(z ? [etiqueta(x[0]), x[1], etiqueta(z[0]), z[1]] : [etiqueta(x[0]), { content: x[1], colSpan: 3 }])
+      }
+      tabla({ head: cabeza(4), body: filas, columnStyles: { 0: { cellWidth: 95 }, 1: { cellWidth: ANCHO / 2 - 95 }, 2: { cellWidth: 95 } } })
+    } else if (b.tipo === 'tabla') {
+      const ancho = b.opciones.length > 3 ? 46 : 62
+      tabla({
+        head: [[titular, ...b.opciones, ...(b.notas ? [b.notas] : [])]],
+        body: b.filas.map(({ c, nota }) => [{ content: c.texto, styles: { fontStyle: 'bold' } }, ...b.opciones.map((o) => ([].concat(respuestas[c.id] ?? '').includes(o) ? 'X' : '')), ...(b.notas ? [nota ? valor(nota) : ''] : [])]),
+        columnStyles: { ...(b.notas ? { 0: { cellWidth: 110 } } : {}), ...Object.fromEntries(b.opciones.map((_, k) => [k + 1, { cellWidth: ancho, halign: 'center', fontStyle: 'bold' }])) },
+      })
+    } else if (b.tipo === 'declaracion') {
+      tabla({ head: cabeza(1), body: [[{ content: b.c.texto, styles: { fillColor: AZUL, fontStyle: 'bold', halign: 'center', cellPadding: 10, fontSize: 10 } }], [{ content: valor(b.c), styles: { halign: 'center', fontStyle: 'bold' } }]] })
+    } else tabla({ head: cabeza(2), body: b.campos.map((c) => [{ content: c.texto, styles: { fontStyle: 'bold' } }, valor(c)]), columnStyles: { 0: { cellWidth: 190 } } })
+    titular = ''
+  }
+  if (titular) tabla({ head: [[titular]], body: [] })
+  // La firma es el nombre de quien lo terminó en la app
+  tabla({ body: [[terminado ? `Fecha: ${fecha(el)}\n\nFirma: ${por || 'RRHH'}  (completado en la app)` : 'Borrador: todavía no está terminado.']] })
   const n = doc.getNumberOfPages()
   await encabezar(doc, M)
   for (let i = 1; i <= n; i++) { doc.setPage(i); doc.setFontSize(8); doc.setTextColor(138, 155, 170); doc.text(`Página ${i} de ${n}`, W - M, H - 18, { align: 'right' }) }
