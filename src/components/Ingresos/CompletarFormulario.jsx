@@ -16,7 +16,7 @@ export default function CompletarFormulario({ titulo, persona, intro, campos, re
   const hechas = aResponder.filter((c) => !vacia(valores[c.id])).length
 
   const guardar = async (terminar) => {
-    if (terminar && faltan.length) { setRevisar(true); setAviso({ texto: `Falta completar: ${faltan.map((c) => c.texto).join(', ')}.` }); setTimeout(() => hoja.current?.querySelector('[data-falta]')?.scrollIntoView({ block: 'center' }), 50); return }
+    if (terminar && faltan.length) { setRevisar(true); setAviso({ texto: `Falta completar: ${faltan.map((c) => c.texto.replace(/[.:]$/, '')).join(', ')}.` }); setTimeout(() => hoja.current?.querySelector('[data-falta]')?.scrollIntoView({ block: 'center' }), 50); return }
     if (terminar && !confirm('¿Terminar el formulario? Después no se puede cambiar; si hay un error, RRHH lo vuelve a abrir.')) return
     setGuardando(true); setAviso(null)
     try { await onGuardar(valores, terminar); setCambio(false); setAviso({ ok: true, texto: terminar ? 'Listo, quedó terminado.' : 'Borrador guardado.' }) } catch (e) { setAviso({ texto: e.message }) }

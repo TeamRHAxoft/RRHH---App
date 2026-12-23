@@ -330,7 +330,7 @@ export default function EnviosIngreso({ datos, personas, year, recargar }) {
       <div>
         <h2 className="font-bold text-ink">Archivos para enviar</h2>
         <p className="text-sm text-ink-2 mb-3">Se arman una sola vez y sirven para todos los ingresos.</p>
-        <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-4">{ENVIOS.map((e) => <Plantillas key={e.id} envio={e} archivos={deTipo(e.id)} formularios={datos.formularios} personas={personas.filter((p) => aplica(p, e))} onCompletar={(persona) => persona && setCompletar({ persona, envio: e })} onArmar={(propuesta) => setArmar({ envio: e, propuesta })} onVer={() => setVer(e)} recargar={recargar} />)}</div>
+        <div className="grid items-start md:grid-cols-2 xl:grid-cols-3 gap-4">{ENVIOS.map((e) => <Plantillas key={e.id} envio={e} archivos={deTipo(e.id)} formularios={datos.formularios} personas={personas.filter((p) => aplica(p, e))} onCompletar={(persona) => persona && setCompletar({ persona, envio: e })} onArmar={(propuesta) => setArmar({ envio: e, propuesta })} onVer={() => setVer(e)} recargar={recargar} />)}</div>
       </div>
       <div>
         <h2 className="font-bold text-ink">Envíos por persona</h2>
