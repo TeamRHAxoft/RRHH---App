@@ -1,8 +1,9 @@
 import { useState, useEffect, useCallback } from 'react'
 import { supabase } from '../../lib/supabase'
-import { Plus, Trash2, Pencil, X, ListChecks, ClipboardCheck, Eye } from 'lucide-react'
+import { Plus, Trash2, Pencil, X, ListChecks, ClipboardCheck, Eye, Mail } from 'lucide-react'
 import { calcular, competenciasDe, leerListaPegada, TIPOS, esPrueba, estadoDe, mostrar, RESULTADOS } from '../../lib/evaluacionPersonal'
 import EvaluacionDetalle from './EvaluacionDetalle'
+import MailEvaluacion from './MailEvaluacion'
 
 const input = 'w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-400 bg-white'
 
@@ -157,6 +158,7 @@ export default function EvaluacionesPersonas({ year, areas }) {
   const [error, setError] = useState('')
   const [abierta, setAbierta] = useState(null)
   const [editar, setEditar] = useState(null) // null | 'nueva' | evaluación
+  const [avisar, setAvisar] = useState(null) // evaluación
   const [verCompetencias, setVerCompetencias] = useState(false)
 
   const cargar = useCallback(async () => {
@@ -230,6 +232,7 @@ export default function EvaluacionesPersonas({ year, areas }) {
                           className={`flex items-center gap-1.5 whitespace-nowrap text-sm font-semibold px-3 py-1.5 rounded-lg border border-[#8B5CF6] ${est.texto === 'Completa' ? 'bg-white text-[#6D28D9] hover:bg-[#8B5CF6]/10' : 'bg-[#8B5CF6] text-white hover:bg-[#7C3AED]'}`}>
                           {est.texto === 'Completa' ? <><Eye className="w-4 h-4" />Ver evaluación</> : <><ClipboardCheck className="w-4 h-4" />Completar evaluación</>}
                         </button>
+                        {est.texto !== 'Completa' && <button onClick={() => setAvisar(ev)} aria-label={`Avisar por mail: ${ev.colaborador}`} title="Avisar por mail" className="flex items-center gap-1.5 whitespace-nowrap text-sm font-medium px-3 py-1.5 rounded-lg border border-line text-gray-700 hover:border-brand-300 hover:text-brand-600"><Mail className="w-4 h-4" />Mail</button>}
                         <button onClick={() => setEditar(ev)} aria-label={`Editar datos de ${ev.colaborador}`} className="hover:text-brand-600"><Pencil className="w-4 h-4" /></button>
                         <button onClick={() => borrar(ev)} aria-label={`Eliminar evaluación de ${ev.colaborador}`} className="hover:text-red-500"><Trash2 className="w-4 h-4" /></button>
                       </div>
@@ -242,6 +245,7 @@ export default function EvaluacionesPersonas({ year, areas }) {
       </div>
 
       {editar && <PersonaModal ev={editar === 'nueva' ? null : editar} year={year} areas={areas} onClose={() => setEditar(null)} onSaved={cargar} />}
+      {avisar && <MailEvaluacion ev={avisar} filas={filas} onClose={() => setAvisar(null)} />}
       {verCompetencias && <CompetenciasModal lista={lista} onClose={() => setVerCompetencias(false)} onSaved={cargar} />}
     </div>
   )

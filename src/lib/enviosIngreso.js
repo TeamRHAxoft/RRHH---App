@@ -1,4 +1,5 @@
 // Lo que se manda por cada ingreso: a quién, cuándo y en qué está.
+import { armarMail } from './mail.js'
 import { addDays, addMonths, format, parseISO } from 'date-fns'
 import { normalizar } from './evaluacionPersonal.js'
 
@@ -114,6 +115,5 @@ export function enlaceMail(tipo, p, { mail, lider, enlaces = [], enApp }) {
     prueba: [`Período de prueba - ${p.nombre_apellido}`,
       `${quien} está por terminar su período de prueba${f ? `: ingresó el ${fecha(f)} y cumple 6 meses el ${fecha(masMeses(f, 6))}` : ''}.\n\nPor favor completá el formulario para confirmar si continúa en el puesto y devolvémelo ${f ? 'antes de esa fecha' : 'lo antes posible'}.`],
   }[tipo]
-  const e = encodeURIComponent
-  return `mailto:${e(mail || '').replace('%40', '@')}?subject=${e(asunto)}&body=${e(`${saludo}\n\n${texto}${enApp ? `\n\nSe completa en la app: ${enApp}\nEntrá con tu usuario y abrí «Formularios» en el menú.` : enlaces.length ? `\n\n${enlaces.join('\n')}` : ''}\n\nGracias,\nRecursos Humanos`.replace(/\n/g, '\r\n'))}`
+  return armarMail(mail, asunto, `${saludo}\n\n${texto}${enApp ? `\n\nSe completa en la app: ${enApp}\nEntrá con tu usuario y abrí «Formularios» en el menú.` : enlaces.length ? `\n\n${enlaces.join('\n')}` : ''}\n\nGracias,\nRecursos Humanos`)
 }

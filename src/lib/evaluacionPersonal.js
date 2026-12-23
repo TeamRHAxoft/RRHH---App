@@ -117,6 +117,29 @@ export function estadoDe(ev) {
   return { texto: 'Pendiente', clase: 'bg-gray-100 text-gray-600' }
 }
 
+/** Los mails que tiene sentido mandar según lo que falta; primero, el más urgente. Al líder se le juntan todas las que debe de ese año. */
+export function avisosDe(ev, filas, app) {
+  if (estadoDe(ev).texto === 'Completa') return []
+  const cuerpo = (nombre, texto) => `Hola${nombre ? ` ${nombre}` : ''}:\n\n${texto}\n\nSe completa en la app: ${app}\nEntrá con tu usuario y abrí «Evaluación de Desempeño» en el menú.\n\nGracias,\nRecursos Humanos`
+  const alColaborador = { para: 'colaborador', nombre: ev.colaborador }
+  if (ev.lider_lista) {
+    return [{ ...alColaborador, id: 'responder', titulo: 'Al colaborador: leer y responder', asunto: `Tu ${nombreEvaluacion(ev)}`,
+      cuerpo: cuerpo(ev.colaborador, 'Tu líder terminó tu evaluación y ya la podés leer.\n\nPor favor escribí tus comentarios finales para cerrarla.') }]
+  }
+  const lider = ev.lider?.trim() || ''
+  const debe = lider ? [ev, ...filas.filter((x) => x.id !== ev.id && !x.lider_lista && normalizar(x.lider) === normalizar(lider))] : [ev]
+  const nombres = debe.slice(0, 15).map((x) => `- ${x.colaborador}${esPrueba(x) ? ' (período de prueba)' : ''}`)
+  if (debe.length > 15) nombres.push(`- y ${debe.length - 15} más`)
+  const varias = debe.length > 1
+  return [
+    { id: 'completar', para: 'lider', nombre: lider, titulo: 'Al líder: completar', asunto: varias ? `Evaluaciones de tu equipo ${ev.year}` : `${nombreEvaluacion(ev)} - ${ev.colaborador}`,
+      nota: varias ? `Incluye a las ${debe.length} personas de su equipo que faltan, así le mandás un solo mail.` : '',
+      cuerpo: cuerpo(lider, varias ? `Te falta completar la evaluación de estas personas de tu equipo:\n${nombres.join('\n')}` : `Te falta completar la ${nombreEvaluacion(ev)} de ${ev.colaborador}.`) },
+    !ev.auto_lista && { ...alColaborador, id: 'auto', titulo: 'Al colaborador: autoevaluarse', nota: 'La autoevaluación es opcional.', asunto: `Tu autoevaluación - ${nombreEvaluacion(ev)}`,
+      cuerpo: cuerpo(ev.colaborador, 'Ya podés hacer tu autoevaluación. Es opcional, y le sirve a tu líder para conocer tu mirada antes de evaluarte.') },
+  ].filter(Boolean)
+}
+
 /** Hoy en hora local, como 2026-12-22. */
 export const hoy = () => new Date().toLocaleDateString('sv-SE')
 export const fechaCorta = (f) => (f ? f.slice(0, 10).split('-').reverse().join('/') : '—')
