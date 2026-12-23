@@ -5,14 +5,15 @@ import { TIPOS, DATOS, CONFIRMA, inicial, leerPreguntas, llevaOpciones, nuevoId 
 
 const input = 'border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-400 bg-white'
 
-/** RRHH arma las preguntas de un envío. Los que ya se terminaron conservan las preguntas que tenían. */
-export default function ArmarFormulario({ envio, formulario, onClose, onGuardado }) {
-  const [intro, setIntro] = useState(formulario?.intro || '')
-  const [campos, setCampos] = useState(() => (formulario?.campos?.length ? formulario.campos : inicial(envio.id)).map((c) => ({ ...c, lineas: (c.opciones || []).join('\n') })))
+/** RRHH arma las preguntas de un envío. Los que ya se terminaron conservan las preguntas que tenían.
+    propuesta: lo que se leyó de un archivo, { archivo, campos, intro, omitidas }. No se guarda hasta que RRHH lo revisa. */
+export default function ArmarFormulario({ envio, formulario, propuesta, onClose, onGuardado }) {
+  const [intro, setIntro] = useState((propuesta || formulario)?.intro || '')
+  const [campos, setCampos] = useState(() => (propuesta?.campos || (formulario?.campos?.length ? formulario.campos : inicial(envio.id))).map((c) => ({ ...c, lineas: (c.opciones || []).join('\n') })))
   const [pegado, setPegado] = useState(null)
   const [error, setError] = useState('')
   const [guardando, setGuardando] = useState(false)
-  const [cambio, setCambio] = useState(false)
+  const [cambio, setCambio] = useState(!!propuesta)
   const tocar = (f) => { setCampos(f); setCambio(true); setError('') }
   const set = (id, x) => tocar((cs) => cs.map((c) => (c.id === id ? { ...c, ...x } : c)))
   const mover = (i, d) => tocar((cs) => { const n = [...cs]; [n[i], n[i + d]] = [n[i + d], n[i]]; return n })
@@ -46,6 +47,13 @@ export default function ArmarFormulario({ envio, formulario, onClose, onGuardado
           <button onClick={cerrar} aria-label="Cerrar" className="text-gray-400 hover:text-gray-600"><X className="w-5 h-5" /></button>
         </div>
         <div className="p-5 space-y-4 overflow-y-auto">
+          {propuesta && (
+            <div role="status" className="text-sm text-ink bg-brand-50 rounded-lg px-4 py-3 space-y-1">
+              <p><b>Encontré {propuesta.campos.filter((c) => c.tipo !== 'titulo').length} preguntas en «{propuesta.archivo}».</b> Revisalas, corregí lo que haga falta y tocá Guardar.</p>
+              {propuesta.omitidas.length > 0 && <p>No agregué {propuesta.omitidas.map((o) => `«${o}»`).join(' ni ')}: la app ya guarda quién lo completó y qué día.</p>}
+              {formulario && <p>Al guardar, reemplazan las {formulario.campos.filter((c) => c.tipo !== 'titulo').length} preguntas que tenías. Los formularios ya terminados no cambian.</p>}
+            </div>
+          )}
           <label className="block text-sm font-medium text-gray-700">Texto de presentación (opcional)
             <textarea rows={2} maxLength={3000} value={intro} onChange={(e) => { setIntro(e.target.value); setCambio(true) }} className={`${input} w-full mt-1 font-normal`} /></label>
           <ol className="space-y-3">
