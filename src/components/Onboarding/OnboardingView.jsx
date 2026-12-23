@@ -1,55 +1,17 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { supabase } from '../../lib/supabase'
-import { Plus, Trash2, Pencil, X, Check, ChevronUp, ChevronDown } from 'lucide-react'
+import { Plus, Trash2, Pencil, X, Check, ChevronUp, ChevronDown, Settings2, BarChart3 } from 'lucide-react'
 import Titulo from '../common/Titulo'
-
-// ── Estructura completa ──────────────────────────────────────────────────────
-const ESTRUCTURA = {
-  principal: {
-    label: 'Empresa Principal',
-    areas: {
-      'Desarrollo': {
-        equipos: ['EECC','Framework','Plataforma','Restó','Nexo/Empleados','E-commerce','TeamQ','Pedidos','Pagos digitales','Facturador','Ventas','Stock','Tesorería','Compras'],
-        puestos: ['Programador','QA','Analista Funcional'],
-      },
-      'Comercial': {
-        equipos: ['Venta Canal','Venta Directa'],
-        puestos: ['Ejecutivo de Cuentas'],
-      },
-      'Administración': {},
-      'Backoffice': {
-        equipos: ['Infraestructura','Desarrollo interno'],
-        puestosMap: {
-          'Infraestructura': ['Sysadmin','Técnico'],
-          'Desarrollo interno': ['Programador','QA'],
-        },
-      },
-      'Servicios': {
-        equipos: ['Soporte EECC','Soporte Canal','Soporte Técnico','Soporte ERP','Soporte Restó','Tango University','Recepción Soporte'],
-      },
-    },
-  },
-  tfactura: {
-    label: 'Tfactura',
-    areas: {
-      'Desarrollo': { puestos: ['Programador','QA'] },
-      'Soporte': {},
-      'Comercial': {},
-      'Diseño': {},
-      'Funcional': {},
-    },
-  },
-}
-
-function getPuestos(config, equipo) {
-  if (!config) return []
-  if (config.puestosMap && equipo) return config.puestosMap[equipo] || []
-  return config.puestos || []
-}
+import TextoConLinks from '../common/TextoConLinks'
+import EstructuraModal from './EstructuraModal'
+import AvanceEquipo from './AvanceEquipo'
+import { MiAvance, MiOpinion } from './MiAvance'
+import { EMPRESAS, INICIAL, avanceDe, hijos, visibles } from '../../lib/estructuraOnboarding'
 
 // ── Step card ────────────────────────────────────────────────────────────────
-function StepCard({ soloLectura, step, index, total, onDelete, onUpdate, onMoveUp, onMoveDown }) {
+function StepCard({ soloLectura, marcas, step, index, total, onDelete, onUpdate, onMoveUp, onMoveDown }) {
   const [editing, setEditing] = useState(false)
+  const hecho = !!marcas?.hechos.has(step.id)
   const [form, setForm] = useState({ titulo: step.titulo, donde_encontrarlo: step.donde_encontrarlo || '' })
 
   const handleSave = async () => {
@@ -61,8 +23,8 @@ function StepCard({ soloLectura, step, index, total, onDelete, onUpdate, onMoveU
     <div className="flex gap-3 group">
       {/* Timeline */}
       <div className="flex flex-col items-center flex-shrink-0">
-        <div className="w-8 h-8 rounded-full bg-brand-600 text-white text-sm font-bold flex items-center justify-center z-10 shadow">
-          {index + 1}
+        <div className={`w-8 h-8 rounded-full text-white text-sm font-bold flex items-center justify-center z-10 shadow ${hecho ? 'bg-green-600' : 'bg-brand-600'}`}>
+          {hecho ? <Check className="w-4 h-4" /> : index + 1}
         </div>
         {index < total - 1 && <div className="w-0.5 bg-brand-200 flex-1 my-1" style={{ minHeight: '24px' }} />}
       </div>
@@ -81,7 +43,7 @@ function StepCard({ soloLectura, step, index, total, onDelete, onUpdate, onMoveU
             <input
               value={form.donde_encontrarlo}
               onChange={(e) => setForm({ ...form, donde_encontrarlo: e.target.value })}
-              placeholder="Dónde encontrarlo (link, plataforma, carpeta...)"
+              placeholder="Dónde encontrarlo (si pegás un link, se abre con un clic)"
               className="w-full text-sm border border-brand-300 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-1 focus:ring-brand-400"
             />
             <div className="flex gap-2">
@@ -96,16 +58,15 @@ function StepCard({ soloLectura, step, index, total, onDelete, onUpdate, onMoveU
         ) : (
           <div className="p-3 flex items-start justify-between gap-2">
             <div className="flex-1 min-w-0">
-              <p className="text-sm font-medium text-gray-800">{step.titulo}</p>
+              <p className="text-sm font-medium text-gray-800"><TextoConLinks>{step.titulo}</TextoConLinks></p>
               {step.donde_encontrarlo && (
-                step.donde_encontrarlo.startsWith('http') ? (
-                  <a href={step.donde_encontrarlo} target="_blank" rel="noopener noreferrer"
-                    className="text-xs text-brand-600 hover:underline mt-0.5 block truncate">
-                    🔗 {step.donde_encontrarlo}
-                  </a>
-                ) : (
-                  <p className="text-xs text-gray-400 mt-0.5">{step.donde_encontrarlo}</p>
-                )
+                <p className="text-xs text-ink-2 mt-0.5"><TextoConLinks>{step.donde_encontrarlo}</TextoConLinks></p>
+              )}
+              {marcas && (
+                <label className="mt-2 inline-flex items-center gap-2 text-sm text-ink-2 cursor-pointer">
+                  <input type="checkbox" checked={hecho} disabled={marcas.bloqueado} onChange={(e) => marcas.marcar(step.id, e.target.checked)} aria-label={`Ya lo hice: ${step.titulo}`} className="w-4 h-4 accent-green-600" />
+                  {hecho ? 'Hecho' : 'Ya lo hice'}
+                </label>
               )}
             </div>
             {!soloLectura && <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0">
@@ -130,7 +91,7 @@ function StepCard({ soloLectura, step, index, total, onDelete, onUpdate, onMoveU
 }
 
 // ── Roadmap ──────────────────────────────────────────────────────────────────
-function Roadmap({ soloLectura, empresa, area, equipo, puesto }) {
+function Roadmap({ soloLectura, marcas, onCambio, empresa, area, equipo, puesto }) {
   const [steps, setSteps] = useState([])
   const [loading, setLoading] = useState(true)
   const [newTitle, setNewTitle] = useState('')
@@ -164,13 +125,13 @@ function Roadmap({ soloLectura, empresa, area, equipo, puesto }) {
     setNewTitle('')
     setNewDonde('')
     setAdding(false)
-    fetchSteps()
+    fetchSteps(); onCambio()
   }
 
   const handleDelete = async (id) => {
     if (confirm('¿Eliminar este paso?')) {
       await supabase.from('onboarding_recursos').delete().eq('id', id)
-      fetchSteps()
+      fetchSteps(); onCambio()
     }
   }
 
@@ -196,11 +157,11 @@ function Roadmap({ soloLectura, empresa, area, equipo, puesto }) {
   return (
     <div className="pt-2">
       {steps.length === 0 && !adding && (
-        <p className="text-sm text-gray-400 mb-4">Sin pasos todavía. Agregá el primero.</p>
+        <p className="text-sm text-gray-400 mb-4">{soloLectura ? 'RRHH todavía no cargó los pasos.' : 'Sin pasos todavía. Agregá el primero.'}</p>
       )}
 
       {steps.map((step, i) => (
-        <StepCard soloLectura={soloLectura}
+        <StepCard soloLectura={soloLectura} marcas={marcas}
           key={step.id}
           step={step}
           index={i}
@@ -232,7 +193,7 @@ function Roadmap({ soloLectura, empresa, area, equipo, puesto }) {
               value={newDonde}
               onChange={(e) => setNewDonde(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && handleAdd()}
-              placeholder="Dónde encontrarlo (link, plataforma, carpeta...)"
+              placeholder="Dónde encontrarlo (si pegás un link, se abre con un clic)"
               className="w-full text-sm border border-brand-300 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-1 focus:ring-brand-400"
             />
             <div className="flex gap-2">
@@ -259,34 +220,104 @@ function Roadmap({ soloLectura, empresa, area, equipo, puesto }) {
 }
 
 // ── Main view ────────────────────────────────────────────────────────────────
-export default function OnboardingView({ soloLectura }) {
+/** vistaPrevia: RRHH mirando el onboarding de otra persona, { email }. No se puede marcar nada. */
+export default function OnboardingView({ soloLectura, vistaPrevia }) {
   const [empresa, setEmpresa] = useState('principal')
-  const [area, setArea] = useState(null)
-  const [equipo, setEquipo] = useState(null)
-  const [puesto, setPuesto] = useState(null)
+  const [elegida, setElegida] = useState({}) // { area, equipo, puesto }
+  const [filas, setFilas] = useState(null)
+  const [pasos, setPasos] = useState([]) // dónde hay pasos cargados
+  const [aviso, setAviso] = useState('')
+  const [editar, setEditar] = useState(false)
+  const [verAvance, setVerAvance] = useState(false)
+  const [mio, setMio] = useState(null) // lo de quien está usando la app: { hechos, recorrido }
 
-  const empresaData = ESTRUCTURA[empresa]
-  const areaConfig = area ? empresaData.areas[area] : null
-  const equipos = areaConfig?.equipos || []
-  const puestos = getPuestos(areaConfig, equipo)
+  const cargarPasos = useCallback(async () => {
+    const { data } = await supabase.from('onboarding_recursos').select('id, empresa, area, equipo, puesto')
+    setPasos(data || [])
+  }, [])
+  const cargar = useCallback(async () => {
+    const [e] = await Promise.all([supabase.from('onboarding_estructura').select('*').order('orden'), cargarPasos()])
+    // PGRST205 / 42P01: todavía no se corrió onboarding_estructura.sql
+    const falta = ['PGRST205', '42P01'].includes(e.error?.code) || /onboarding_estructura/.test(e.error?.message || '')
+    setAviso(!e.error ? '' : falta ? 'sql' : `No se pudieron cargar las áreas: ${e.error.message}`)
+    setFilas((antes) => e.data || antes || INICIAL)
+  }, [cargarPasos])
+  useEffect(() => { const t = setTimeout(cargar, 0); return () => clearTimeout(t) }, [cargar])
+
+  // Líderes y colaboradores: qué pasos hicieron y qué opinaron. Se abre en el recorrido que ya venían haciendo.
+  const [mirandoA] = useState(vistaPrevia || null)
+  useEffect(() => {
+    if (!soloLectura) return
+    let sigue = true
+    const leer = async () => {
+      if (!mirandoA) return supabase.rpc('mi_onboarding', {})
+      const [r, a] = await Promise.all([supabase.from('onboarding_recorridos').select('*').eq('email', mirandoA.email || ''), supabase.from('onboarding_avance').select('*').eq('email', mirandoA.email || '')])
+      return { error: r.error || a.error, data: { recorrido: r.data?.[0] || null, hechos: (a.data || []).map((x) => x.paso) } }
+    }
+    leer().then(({ data, error }) => {
+      if (!sigue) return
+      // PGRST202 / PGRST205: falta correr onboarding_estructura.sql. Se ve como antes, sin marcar pasos.
+      if (error) { if (!['PGRST202', 'PGRST205', '42P01'].includes(error.code)) setAviso(`No se pudo cargar tu avance: ${error.message}`); return }
+      const r = data.recorrido
+      setMio({ recorrido: r, hechos: new Set(data.hechos) })
+      if (r) { setEmpresa(r.empresa); setElegida({ area: r.area, equipo: r.equipo, puesto: r.puesto }) }
+    })
+    return () => { sigue = false }
+  }, [soloLectura, mirandoA])
+
+  // Si lo elegido cambió de nombre o se quitó, se vuelve a elegir
+  const areas = visibles(filas || [], 'area', { empresa })
+  const area = areas.includes(elegida.area) ? elegida.area : null
+  const equipos = area ? visibles(filas, 'equipo', { empresa, area }) : []
+  const equipo = equipos.includes(elegida.equipo) ? elegida.equipo : null
+  const puestos = area ? [...new Set([...visibles(filas, 'puesto', { empresa, area }), ...(equipo ? visibles(filas, 'puesto', { empresa, area, equipo }) : [])])] : []
+  const puesto = puestos.includes(elegida.puesto) ? elegida.puesto : null
   const needsEquipo = equipos.length > 0
   const needsPuesto = puestos.length > 0
 
-  const handleEmpresa = (e) => { setEmpresa(e); setArea(null); setEquipo(null); setPuesto(null) }
-  const handleArea = (a) => { setArea(a); setEquipo(null); setPuesto(null) }
-  const handleEquipo = (e) => { setEquipo(e); setPuesto(null) }
+  const handleEmpresa = (e) => { setEmpresa(e); setElegida({}) }
+  const handleArea = (a) => setElegida({ area: a })
+  const handleEquipo = (e) => setElegida({ area, equipo: e })
+  const setPuesto = (p) => setElegida({ area, equipo, puesto: p })
 
   const canShowRoadmap = area && (!needsEquipo || equipo) && (!needsPuesto || puesto)
+  // Pasos cargados más arriba (por ejemplo, antes de que el área tuviera equipos): se siguen viendo
+  const generales = !area ? [] : [
+    { equipo: null, puesto: null, titulo: `Para toda el área ${area}` },
+    equipo && { equipo, puesto: null, titulo: `Para todo el equipo ${equipo}` },
+    puesto && equipo && { equipo: null, puesto, titulo: `Para ${puesto} de toda el área ${area}` },
+  ].filter((g) => g && !(canShowRoadmap && g.equipo === equipo && g.puesto === puesto)
+    && pasos.some((p) => p.empresa === empresa && p.area === area && (p.equipo || null) === g.equipo && (p.puesto || null) === g.puesto))
+
+  const lugar = { empresa, area, equipo, puesto }
+  const avance = mio && canShowRoadmap ? avanceDe(pasos, mio.hechos, lugar) : null
+  const marcar = async (paso, hecho) => {
+    const poner = (si) => setMio((m) => { const hechos = new Set(m.hechos); if (si) hechos.add(paso); else hechos.delete(paso); return { ...m, hechos } })
+    poner(hecho); setAviso('')
+    const { error } = await supabase.rpc('marcar_onboarding', { paso, hecho, lugar })
+    if (error) { poner(!hecho); setAviso(`No se pudo guardar: ${error.message}`) }
+  }
+  const marcas = avance ? { hechos: mio.hechos, bloqueado: !!vistaPrevia, marcar } : null
+  const opinar = async (opinion) => {
+    const { error } = await supabase.rpc('opinar_onboarding', { ...opinion, lugar })
+    if (error) throw new Error(error.message)
+    setMio((m) => ({ ...m, recorrido: { ...m.recorrido, ...lugar, ...opinion } }))
+  }
 
   const breadcrumb = [area, equipo, puesto].filter(Boolean).join(' › ')
 
   return (
     <div className="p-6 max-w-3xl mx-auto space-y-6">
       <Titulo seccion="onboarding" subtitulo="Roadmap de incorporación por área y puesto">Onboarding</Titulo>
+      {aviso && aviso !== 'sql' && <p role="alert" className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">{aviso}</p>}
+      {!soloLectura && filas && (aviso === 'sql'
+        ? <p className="text-sm text-yellow-800 bg-yellow-50 rounded-lg px-3 py-2">Para agregar o modificar áreas falta correr onboarding_estructura.sql en Supabase.</p>
+        : <div className="flex flex-wrap gap-2"><button onClick={() => setEditar(true)} className="flex items-center gap-1.5 border border-brand-600 text-brand-600 bg-white hover:bg-brand-50 text-sm font-medium px-4 py-2 rounded-lg"><Settings2 className="w-4 h-4" />Agregar o modificar áreas y equipos</button>
+          <button onClick={() => setVerAvance(true)} className="flex items-center gap-1.5 border border-brand-600 text-brand-600 bg-white hover:bg-brand-50 text-sm font-medium px-4 py-2 rounded-lg"><BarChart3 className="w-4 h-4" />Avance y opiniones</button></div>)}
 
       {/* Empresa tabs */}
       <div className="flex gap-1 bg-gray-100 p-1 rounded-lg w-fit">
-        {Object.entries(ESTRUCTURA).map(([key, val]) => (
+        {EMPRESAS.map(({ id: key, nombre }) => (
           <button
             key={key}
             onClick={() => handleEmpresa(key)}
@@ -294,7 +325,7 @@ export default function OnboardingView({ soloLectura }) {
               empresa === key ? 'bg-white text-brand-700 shadow-sm' : 'text-gray-500 hover:text-gray-700'
             }`}
           >
-            {val.label}
+            {nombre}
           </button>
         ))}
       </div>
@@ -303,7 +334,8 @@ export default function OnboardingView({ soloLectura }) {
       <div>
         <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Área</p>
         <div className="flex flex-wrap gap-2">
-          {Object.keys(empresaData.areas).map((a) => (
+          {!filas && <p className="text-sm text-ink-2">Cargando...</p>}
+          {areas.map((a) => (
             <button
               key={a}
               onClick={() => handleArea(a)}
@@ -363,6 +395,15 @@ export default function OnboardingView({ soloLectura }) {
         </div>
       )}
 
+      {!!avance?.total && <MiAvance avance={avance} />}
+
+      {generales.map((g) => (
+        <div key={g.titulo} className="bg-white rounded-xl border border-line p-5">
+          <h3 className="font-semibold text-gray-800 mb-4">{g.titulo}</h3>
+          <Roadmap soloLectura={soloLectura} marcas={marcas} onCambio={cargarPasos} key={`${empresa}-${area}-${g.equipo}-${g.puesto}`} empresa={empresa} area={area} equipo={g.equipo} puesto={g.puesto} />
+        </div>
+      ))}
+
       {/* Roadmap */}
       {canShowRoadmap && (
         <div className="bg-white rounded-xl border border-line p-5">
@@ -370,7 +411,7 @@ export default function OnboardingView({ soloLectura }) {
             <div className="w-2 h-2 rounded-full bg-brand-500" />
             <h3 className="font-semibold text-gray-800">{breadcrumb}</h3>
           </div>
-          <Roadmap soloLectura={soloLectura}
+          <Roadmap soloLectura={soloLectura} marcas={marcas} onCambio={cargarPasos}
             key={`${empresa}-${area}-${equipo}-${puesto}`}
             empresa={empresa}
             area={area}
@@ -380,11 +421,15 @@ export default function OnboardingView({ soloLectura }) {
         </div>
       )}
 
+      {!!avance?.total && <MiOpinion guardada={mio.recorrido} bloqueado={!!vistaPrevia} onEnviar={opinar} />}
+
       {area && !canShowRoadmap && (
         <p className="text-sm text-gray-400">
           {needsEquipo && !equipo ? '← Seleccioná un equipo' : '← Seleccioná un puesto'}
         </p>
       )}
+      {verAvance && <AvanceEquipo pasos={pasos} onClose={() => setVerAvance(false)} />}
+      {editar && <EstructuraModal empresa={empresa} areaInicial={hijos(filas, 'area', { empresa }).find((f) => f.area === area)?.id || null} filas={filas} pasos={pasos} recargar={cargar} onClose={() => setEditar(false)} />}
     </div>
   )
 }

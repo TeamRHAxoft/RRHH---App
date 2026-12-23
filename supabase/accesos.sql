@@ -73,7 +73,7 @@ create trigger cuidar_accesos before update or delete on public.accesos for each
 do $$
 declare
   t record;
-  leen text[] := array['organigrama_personas', 'recursos', 'onboarding_recursos', 'evaluacion_competencias'];
+  leen text[] := array['organigrama_personas', 'recursos', 'onboarding_recursos', 'onboarding_estructura', 'evaluacion_competencias'];
   c text;
 begin
   for t in select r.relname as nombre, r.relrowsecurity as con_rls from pg_class r

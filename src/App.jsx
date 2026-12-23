@@ -174,7 +174,7 @@ function AppInterna() {
         </>) : mirando && !datosVista ? <p className="p-6 text-sm text-ink-2">Cargando...</p> : (<>
         {activeTab === 'desempeno' && <MisEvaluaciones key={mirando?.email} acceso={ve} vistaPrevia={mirando && datosVista.evaluaciones} />}
         {activeTab === 'formularios' && <MisFormularios key={mirando?.email} vistaPrevia={mirando && datosVista.formularios} />}
-        {activeTab === 'onboarding' && <OnboardingView soloLectura />}
+        {activeTab === 'onboarding' && <OnboardingView key={mirando?.email} soloLectura vistaPrevia={mirando && { email: mirando.email }} />}
         {activeTab === 'organigrama' && <OrganigramaView soloLectura />}
         {activeTab === 'recursos' && <RecursosView user={session.user} soloLectura />}
         </>)}
