@@ -26,7 +26,7 @@ export default function AvanceEquipo({ pasos, onClose }) {
     <div className="fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center z-50 p-4">
       <div role="dialog" aria-label="Avance y opiniones" className="bg-white rounded-2xl shadow-xl w-full max-w-2xl max-h-[92vh] flex flex-col">
         <div className="flex items-start justify-between p-5 border-b">
-          <div><h3 className="font-bold text-ink">Avance y opiniones</h3><p className="text-sm text-ink-2">Aparece cada persona desde que marca su primer paso o deja su opinión.</p></div>
+          <div><h3 className="font-bold text-ink">Avance y opiniones</h3><p className="text-sm text-ink-2">Aparece cada persona desde que le mandás el onboarding (en Ingresos y Egresos → Envíos) o marca su primer paso.</p></div>
           <button onClick={onClose} aria-label="Cerrar" className="text-gray-400 hover:text-gray-600"><X className="w-5 h-5" /></button>
         </div>
         <div className="p-5 overflow-y-auto space-y-4">

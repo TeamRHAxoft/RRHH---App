@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { Upload, Download, Trash2, X, Mail, Check, Clock, AlertTriangle, Send, Minus, Link2, ListChecks, ClipboardCheck, FileText, Wand2, Eye, Pencil } from 'lucide-react'
 import { fileIcon, formatSize, safeName } from '../../lib/files'
@@ -8,7 +8,10 @@ import ArmarFormulario from './ArmarFormulario'
 import CompletarFormulario from './CompletarFormulario'
 import HojaFormulario from './HojaFormulario'
 import VistaPrevia from './VistaPrevia'
-import { ENVIOS, aplica, situacion, datosDe, registroDe, enlaceMail, hoy, fecha } from '../../lib/enviosIngreso'
+import OnboardingIngreso from './OnboardingIngreso'
+import { Barra } from '../Onboarding/MiAvance'
+import { avanceDe } from '../../lib/estructuraOnboarding'
+import { ENVIOS, aplica, situacion, datosDe, registroDe, situacionOnboarding, enlaceMail, hoy, fecha } from '../../lib/enviosIngreso'
 
 const BUCKET = 'recursos'
 const MAX_MB = 50
@@ -326,9 +329,28 @@ export default function EnviosIngreso({ datos, personas, year, recargar }) {
   const [completar, setCompletar] = useState(null) // { persona, envio }
   const [ver, setVer] = useState(null) // envio
   const [parte, setParte] = useState('enviar')
+  const [suOnboarding, setSuOnboarding] = useState(null) // id del ingreso
   if (!datos) return <p className="text-sm text-ink-2 py-10 text-center">Cargando...</p>
   if (datos.error) return <p className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">No se pudieron cargar los envíos: {datos.error}</p>
   const formularioDe = (id) => datos.formularios?.find((f) => f.tipo === id)
+  const onb = datos.onboarding
+  const recorridoDe = (p) => onb.recorridos.find((r) => r.email === p.mail_colaborador?.trim().toLowerCase())
+  const recuadroOnboarding = (p) => {
+    const r = recorridoDe(p)
+    const avance = r && avanceDe(onb.pasos, new Set(onb.avance.filter((a) => a.email === r.email).map((a) => a.paso)), r)
+    const s = situacionOnboarding(p, avance)
+    const [clase, Icono] = ESTILO[s.clave]
+    return (
+      <td className="px-2 py-3 w-[15%]">
+        <button onClick={() => setSuOnboarding(p.id)} aria-label={`Onboarding de ${p.nombre_apellido}: ${s.texto}`} className={`w-full text-left text-xs font-medium rounded-lg border px-2.5 py-2 space-y-2 hover:shadow ${clase}`}>
+          <span className="flex items-start gap-2"><Icono className="w-4 h-4 shrink-0" />{s.texto}</span>
+          {avance?.total > 0 && <Barra pct={avance.pct} nombre={`Avance de ${p.nombre_apellido}`} />}
+          {avance?.total > 0 ? <span className={`${BOTON} border bg-white ${s.clave === 'listo' ? 'border-green-300' : 'border-blue-300'}`}>Ver el avance</span> : accion(s.clave, {})}
+        </button>
+      </td>
+    )
+  }
+  const deOnboarding = onb && personas.find((p) => p.id === suOnboarding)
   const deTipo = (id) => datos.archivos.filter((a) => a.tipo === id)
   return (
     <div className="space-y-4">
@@ -343,10 +365,10 @@ export default function EnviosIngreso({ datos, personas, year, recargar }) {
       </div> : <div>
         <p className="text-sm text-ink-2 mb-3">Buscá a la persona y tocá <b>Enviar</b>. En amarillo, lo que hay que enviar; en rojo, lo que se pasó de fecha.</p>
         <div className="bg-white rounded-xl border border-line overflow-x-auto">
-          <table className="w-full text-sm" style={{ minWidth: 960 }}>
-            <thead><tr className="text-left text-xs">{['Persona', ...ENVIOS.map((e) => e.titulo)].map((t) => <th key={t} className="px-3 py-2 bg-blue-600 text-white font-semibold">{t}</th>)}</tr></thead>
+          <table className="w-full text-sm" style={{ minWidth: onb ? 1120 : 960 }}>
+            <thead><tr className="text-left text-xs">{['Persona', ...ENVIOS.flatMap((e) => (onb && e.id === 'induccion' ? [e.titulo, 'Onboarding en la app'] : e.titulo))].map((t) => <th key={t} className="px-3 py-2 bg-blue-600 text-white font-semibold">{t}</th>)}</tr></thead>
             <tbody>
-              {!personas.length ? <tr><td colSpan={6} className="text-center text-ink-2 py-10">No hay ingresos de {year}. Se agregan en la pestaña Ingresos o Academia.</td></tr>
+              {!personas.length ? <tr><td colSpan={7} className="text-center text-ink-2 py-10">No hay ingresos de {year}. Se agregan en la pestaña Ingresos o Academia.</td></tr>
                 : personas.map((p) => (
                   <tr key={p.id} className="border-b border-gray-100 align-top">
                     <td className="px-3 py-3"><span className="font-semibold text-ink">{p.nombre_apellido}</span>
@@ -355,14 +377,15 @@ export default function EnviosIngreso({ datos, personas, year, recargar }) {
                       if (!aplica(p, e)) return <td key={e.id} className="px-3 py-3 text-xs text-ink-3">No corresponde</td>
                       const s = situacion(p, e.id, registroDe(datos.registros, p, e.id))
                       const [clase, Icono] = ESTILO[s.clave]
-                      return (
-                        <td key={e.id} className="px-3 py-3 w-[17%] !px-2">
+                      return (<Fragment key={e.id}>
+                        <td className={`px-2 py-3 ${onb ? 'w-[15%]' : 'w-[17%]'}`}>
                           <button onClick={() => setAbierto({ persona: p, envio: e })} aria-label={`${e.titulo} de ${p.nombre_apellido}: ${s.texto}`} className={`w-full text-left text-xs font-medium rounded-lg border px-2.5 py-2 space-y-2 hover:shadow ${clase}`}>
                             <span className="flex items-start gap-2"><Icono className="w-4 h-4 shrink-0" />{s.texto}</span>
                             {accion(s.clave, e)}
                           </button>
                         </td>
-                      )
+                        {onb && e.id === 'induccion' && recuadroOnboarding(p)}
+                      </Fragment>)
                     })}
                   </tr>
                 ))}
@@ -372,6 +395,7 @@ export default function EnviosIngreso({ datos, personas, year, recargar }) {
       </div>}
       {abierto && <EnvioModal {...abierto} registro={registroDe(datos.registros, abierto.persona, abierto.envio.id)} archivos={deTipo(abierto.envio.id)}
         conFormulario={!!formularioDe(abierto.envio.id) || !!registroDe(datos.registros, abierto.persona, abierto.envio.id)?.formulario} tieneAcceso={datos.tieneAcceso} onFormulario={() => { setCompletar(abierto); setAbierto(null) }} onClose={() => setAbierto(null)} recargar={recargar} />}
+      {deOnboarding && <OnboardingIngreso key={deOnboarding.id} persona={deOnboarding} onboarding={onb} recorrido={recorridoDe(deOnboarding)} accesos={datos.accesos} onClose={() => setSuOnboarding(null)} recargar={recargar} />}
       {ver && <VistaPrevia envio={ver} formulario={formularioDe(ver.id)} archivos={deTipo(ver.id)} personas={personas.filter((p) => aplica(p, ver))} onClose={() => setVer(null)} />}
       {armar && <ArmarFormulario {...armar} formulario={formularioDe(armar.envio.id)} onClose={() => setArmar(null)} onGuardado={recargar} />}
       {completar && <FormularioDe key={`${completar.persona.id}${completar.envio.id}`} {...completar} registro={registroDe(datos.registros, completar.persona, completar.envio.id)} formulario={formularioDe(completar.envio.id)} onClose={() => setCompletar(null)} recargar={recargar} />}

@@ -1,12 +1,13 @@
 import { useState, useEffect, useCallback } from 'react'
 import { supabase } from '../../lib/supabase'
-import { Plus, Trash2, Pencil, X, Check, ChevronUp, ChevronDown, Settings2, BarChart3 } from 'lucide-react'
+import { Plus, Trash2, Pencil, Check, ChevronUp, ChevronDown, Settings2, BarChart3 } from 'lucide-react'
 import Titulo from '../common/Titulo'
 import TextoConLinks from '../common/TextoConLinks'
 import EstructuraModal from './EstructuraModal'
 import AvanceEquipo from './AvanceEquipo'
+import AvanceMiEquipo from './AvanceMiEquipo'
 import { MiAvance, MiOpinion } from './MiAvance'
-import { EMPRESAS, INICIAL, avanceDe, hijos, visibles } from '../../lib/estructuraOnboarding'
+import { EMPRESAS, INICIAL, avanceDe, hijos, opcionesDe } from '../../lib/estructuraOnboarding'
 
 // ── Step card ────────────────────────────────────────────────────────────────
 function StepCard({ soloLectura, marcas, step, index, total, onDelete, onUpdate, onMoveUp, onMoveDown }) {
@@ -221,7 +222,7 @@ function Roadmap({ soloLectura, marcas, onCambio, empresa, area, equipo, puesto 
 
 // ── Main view ────────────────────────────────────────────────────────────────
 /** vistaPrevia: RRHH mirando el onboarding de otra persona, { email }. No se puede marcar nada. */
-export default function OnboardingView({ soloLectura, vistaPrevia }) {
+export default function OnboardingView({ soloLectura, esLider, vistaPrevia }) {
   const [empresa, setEmpresa] = useState('principal')
   const [elegida, setElegida] = useState({}) // { area, equipo, puesto }
   const [filas, setFilas] = useState(null)
@@ -266,12 +267,7 @@ export default function OnboardingView({ soloLectura, vistaPrevia }) {
   }, [soloLectura, mirandoA])
 
   // Si lo elegido cambió de nombre o se quitó, se vuelve a elegir
-  const areas = visibles(filas || [], 'area', { empresa })
-  const area = areas.includes(elegida.area) ? elegida.area : null
-  const equipos = area ? visibles(filas, 'equipo', { empresa, area }) : []
-  const equipo = equipos.includes(elegida.equipo) ? elegida.equipo : null
-  const puestos = area ? [...new Set([...visibles(filas, 'puesto', { empresa, area }), ...(equipo ? visibles(filas, 'puesto', { empresa, area, equipo }) : [])])] : []
-  const puesto = puestos.includes(elegida.puesto) ? elegida.puesto : null
+  const { areas, equipos, puestos, area, equipo, puesto } = opcionesDe(filas || [], { empresa, ...elegida })
   const needsEquipo = equipos.length > 0
   const needsPuesto = puestos.length > 0
 
@@ -316,6 +312,8 @@ export default function OnboardingView({ soloLectura, vistaPrevia }) {
         ? <p className="text-sm text-yellow-800 bg-yellow-50 rounded-lg px-3 py-2">Para agregar o modificar áreas falta correr onboarding_estructura.sql en Supabase.</p>
         : <div className="flex flex-wrap gap-2"><button onClick={() => setEditar(true)} className="flex items-center gap-1.5 border border-brand-600 text-brand-600 bg-white hover:bg-brand-50 text-sm font-medium px-4 py-2 rounded-lg"><Settings2 className="w-4 h-4" />Agregar o modificar áreas y equipos</button>
           <button onClick={() => setVerAvance(true)} className="flex items-center gap-1.5 border border-brand-600 text-brand-600 bg-white hover:bg-brand-50 text-sm font-medium px-4 py-2 rounded-lg"><BarChart3 className="w-4 h-4" />Avance y opiniones</button></div>)}
+
+      {esLider && <AvanceMiEquipo comoOtro={vistaPrevia?.email} />}
 
       {/* Empresa tabs */}
       <div className="flex gap-1 bg-gray-100 p-1 rounded-lg w-fit">

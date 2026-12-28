@@ -27,18 +27,25 @@ export default function IngresosView() {
   const [envios, setEnvios] = useState(null) // { ingresos, registros, archivos, error }
 
   const cargarEnvios = useCallback(async () => {
-    const [i, r, a, e, f, x] = await Promise.all([
+    const [i, r, a, e, f, x, ...o] = await Promise.all([
       supabase.from('ingresos').select('*').in('year', [year, year - 1]),
       supabase.from('ingreso_envios').select('*'),
       supabase.from('ingreso_archivos').select('*').order('created_at'),
       supabase.from('egresos').select('*'),
       supabase.from('ingreso_formularios').select('*'),
       supabase.from('accesos').select('*'),
+      supabase.from('onboarding_estructura').select('*').order('orden'),
+      supabase.from('onboarding_recursos').select('*').order('orden'),
+      supabase.from('onboarding_recorridos').select('*'),
+      supabase.from('onboarding_avance').select('*'),
     ])
     const err = i.error || r.error || a.error || e.error
     setEnvios({ ingresos: (i.data || []).map((p) => ({ ...p, egreso: egresoDe(e.data || [], p) })), registros: r.data || [], archivos: a.data || [], error: err?.message,
       // null: todavía no se corrió formularios_ingreso.sql. Los envíos siguen funcionando igual.
       formularios: f.error ? null : f.data,
+      accesos: x.data || [],
+      // null: falta correr accesos.sql u onboarding_estructura.sql. No se muestra la columna.
+      onboarding: x.error || o.some((q) => q.error) ? null : { estructura: o[0].data, pasos: o[1].data, recorridos: o[2].data, avance: o[3].data },
       tieneAcceso: x.error ? () => true : (rol, nombre, mail) => x.data.some((p) => (rol !== 'lider' || p.rol === 'lider')
         && ((nombre && normalizar(p.nombre) === normalizar(nombre)) || (mail && p.email === mail.trim().toLowerCase()))) })
   }, [year])

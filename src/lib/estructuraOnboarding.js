@@ -29,6 +29,17 @@ export const hijos = (filas, nivel, { empresa, area = null, equipo = null }) => 
       : f.area === area && f.equipo === equipo && f.puesto)).sort((a, b) => a.orden - b.orden)
 export const visibles = (filas, nivel, donde) => hijos(filas, nivel, donde).filter((f) => !f.oculto).map((f) => f[nivel])
 
+/** Qué se puede elegir en cada nivel y lo elegido, si sigue existiendo (pudo cambiar de nombre o quitarse). */
+export function opcionesDe(filas, { empresa, ...elegida }) {
+  const areas = visibles(filas, 'area', { empresa })
+  const area = areas.includes(elegida.area) ? elegida.area : null
+  const equipos = area ? visibles(filas, 'equipo', { empresa, area }) : []
+  const equipo = equipos.includes(elegida.equipo) ? elegida.equipo : null
+  const puestos = area ? [...new Set([...visibles(filas, 'puesto', { empresa, area }), ...(equipo ? visibles(filas, 'puesto', { empresa, area, equipo }) : [])])] : []
+  const puesto = puestos.includes(elegida.puesto) ? elegida.puesto : null
+  return { areas, equipos, puestos, area, equipo, puesto }
+}
+
 /** Los pasos que cuelgan de una fila, incluidos los de todo lo que tiene adentro. */
 export const pasosDe = (pasos, f) => pasos.filter((p) => p.empresa === f.empresa && p.area === f.area
   && (!f.equipo || p.equipo === f.equipo) && (!f.puesto || p.puesto === f.puesto))

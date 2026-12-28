@@ -80,7 +80,10 @@ function AppInterna() {
     cargarAcceso().catch((e) => ({ error: e.message })).then((a) => {
       if (!vivo) return
       setAcceso({ ...a, de: userEmail })
-      if (a.rol) setActiveTab(a.rol === 'rrhh' ? 'home' : 'desempeno')
+      if (!a.rol) return
+      // Los mails traen ?ir=onboarding para abrir directo esa solapa
+      const ir = new URLSearchParams(window.location.search).get('ir')
+      setActiveTab(solapasDe(a.rol, TABS, TABS_OTROS).some((t) => t.id === ir) ? ir : a.rol === 'rrhh' ? 'home' : 'desempeno')
     })
     return () => { vivo = false }
   }, [userId, userEmail])
@@ -176,7 +179,7 @@ function AppInterna() {
         </>) : mirando && !datosVista ? <p className="p-6 text-sm text-ink-2">Cargando...</p> : (<>
         {activeTab === 'desempeno' && <MisEvaluaciones key={mirando?.email} acceso={ve} vistaPrevia={mirando && datosVista.evaluaciones} />}
         {activeTab === 'formularios' && <MisFormularios key={mirando?.email} vistaPrevia={mirando && datosVista.formularios} />}
-        {activeTab === 'onboarding' && <OnboardingView key={mirando?.email} soloLectura vistaPrevia={mirando && { email: mirando.email }} />}
+        {activeTab === 'onboarding' && <OnboardingView key={mirando?.email} soloLectura esLider={ve.rol === 'lider'} vistaPrevia={mirando && { email: mirando.email }} />}
         {activeTab === 'organigrama' && <OrganigramaView soloLectura />}
         {activeTab === 'recursos' && <RecursosView user={session.user} soloLectura />}
         </>)}

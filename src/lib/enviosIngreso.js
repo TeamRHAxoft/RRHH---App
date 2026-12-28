@@ -96,6 +96,17 @@ export const registroDe = (registros, p, tipo) => registros.find((r) => r.ingres
 export const pendientes = (personas, registros) => personas.reduce((n, p) => n
   + ENVIOS.filter((e) => aplica(p, e) && ['enviar', 'vencido'].includes(situacion(p, e.id, registroDe(registros, p, e.id)).clave)).length, 0)
 
+/** En qué está el onboarding de la persona, con las mismas claves que los demás envíos. "avance": null si no se le mandó. */
+export function situacionOnboarding(p, avance, dia = hoy()) {
+  if (!avance) return situacion(p, 'induccion', undefined, dia)
+  if (!avance.total) return { clave: 'enviar', texto: 'No hay pasos cargados para su puesto' }
+  if (!avance.listos) return { clave: 'enviado', texto: 'Todavía no empezó' }
+  return avance.listos === avance.total ? { clave: 'listo', texto: 'Completó todos los pasos' } : { clave: 'enviado', texto: `Hizo ${avance.listos} de ${avance.total} pasos` }
+}
+/** El mail con el que se le pasa el onboarding. */
+export const mailOnboarding = (p, { mail, enlace, comoEntra }) => armarMail(mail, '¡Te damos la bienvenida a Axoft! Tu onboarding',
+  `Hola ${p.nombre_apellido}:\n\n¡Te damos la bienvenida! En este enlace están las capacitaciones y los primeros pasos de tu puesto:\n${enlace}\n\n${comoEntra}\n\nCada vez que termines un paso, marcá «Ya lo hice». Así vas viendo cuánto te falta. Al final podés contarnos qué te pareció.\n\nCualquier duda, escribinos.\n\nGracias,\nRecursos Humanos`)
+
 /** El mail que se manda: { asunto, cuerpo }. */
 export function textoMail(tipo, p, { lider, enlaces = [], enApp }) {
   const alLider = ENVIOS.find((e) => e.id === tipo).para === 'lider'
