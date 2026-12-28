@@ -1,18 +1,37 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '../../lib/supabase'
-import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from 'recharts'
-import { Users, Briefcase, TrendingUp, Building2 } from 'lucide-react'
+import { Users, Briefcase, UserCheck, Building2, Globe } from 'lucide-react'
 import ExportButtons from '../common/ExportButtons'
-import { embudoDe } from '../../lib/busquedas'
+import TarjetasResumen from '../common/TarjetasResumen'
+import { STAGES_EXTERNAL, STAGES_INTERNAL } from '../../lib/constants'
+import { embudoDe, colorEtapa } from '../../lib/busquedas'
 import { CANDIDATO_COLUMNS, asColumns, candidatosConBusqueda } from '../../lib/columns'
 
-const STAGES = [
-  'CV Recibido', 'Screening', 'Test', 'Entrevista con Líder',
-  '2da Entrevista con Líder', 'Psicotécnico', 'Evaluación de potencial', 'Preocupacional',
-  'Propuesta Laboral', 'Ingreso',
-]
-
-const COLORS = ['#8b5cf6', '#6d28d9', '#a78bfa', '#c4b5fd', '#7c3aed', '#5b21b6', '#4c1d95', '#ddd6fe', '#ede9fe']
+// Barras horizontales con el número al lado: [{ nombre, cantidad }]
+function Barras({ titulo, datos }) {
+  const max = Math.max(1, ...datos.map((d) => d.cantidad))
+  const total = datos.reduce((n, d) => n + d.cantidad, 0)
+  return (
+    <div className="bg-white rounded-2xl border border-line p-4">
+      <h3 className="font-bold text-ink">{titulo} <span className="font-normal text-gray-500">({total})</span></h3>
+      {total === 0 ? (
+        <p className="text-sm text-gray-500 text-center py-8">Sin datos todavía</p>
+      ) : (
+        <ul className="mt-3 space-y-2">
+          {datos.map((d) => (
+            <li key={d.nombre} className="grid grid-cols-[9.5rem_1fr] items-center gap-3 text-xs">
+              <span className={`leading-tight ${d.cantidad ? 'text-ink font-medium' : 'text-gray-500'}`}>{d.nombre}</span>
+              <span className="flex items-center gap-2">
+                {d.cantidad > 0 && <span className="h-4 rounded-r bg-brand-600" style={{ width: `${(d.cantidad / max) * 88}%` }} />}
+                <span className={d.cantidad ? 'font-bold text-ink' : 'text-gray-500'}>{d.cantidad}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
 
 export default function ReportesView() {
   const [searches, setSearches] = useState([])
@@ -35,22 +54,28 @@ export default function ReportesView() {
 
   if (loading) return <div className="flex items-center justify-center h-48 text-gray-400">Cargando reportes...</div>
 
-  // Candidates per stage
-  const stageData = STAGES.map((stage) => ({
-    stage: stage.length > 14 ? stage.substring(0, 14) + '…' : stage,
-    fullStage: stage,
-    cantidad: candidates.filter((c) => c.stage === stage).length,
+  // Cada tipo de búsqueda tiene sus propias etapas
+  const tipoDe = Object.fromEntries(searches.map((s) => [s.id, s.type]))
+  const porEtapa = (tipo, etapas) => etapas.map((etapa) => ({
+    nombre: etapa,
+    cantidad: candidates.filter((c) => tipoDe[c.search_id] === tipo && c.stage === etapa).length,
   }))
+  const externas = porEtapa('externa', STAGES_EXTERNAL)
+  const internas = porEtapa('interna', STAGES_INTERNAL)
+  const etapasExport = [
+    ...externas.map((e) => ({ tipo: 'Externa', ...e })),
+    ...internas.map((e) => ({ tipo: 'Interna', ...e })),
+  ]
 
   // Candidates per consultora
   const consultoraMap = {}
-  candidates.forEach((c) => {
+  candidates.filter((c) => tipoDe[c.search_id] === 'externa').forEach((c) => {
     const key = c.consultora || 'Sin consultora'
     consultoraMap[key] = (consultoraMap[key] || 0) + 1
   })
   const consultoraData = Object.entries(consultoraMap)
-    .map(([name, value]) => ({ name, value }))
-    .sort((a, b) => b.value - a.value)
+    .map(([nombre, cantidad]) => ({ nombre, cantidad }))
+    .sort((a, b) => b.cantidad - a.cantidad)
 
   // Stats
   const totalSearches = searches.length
@@ -59,16 +84,17 @@ export default function ReportesView() {
   const ingresados = candidates.filter((c) => c.stage === 'Ingreso').length
 
   const STAT_CARDS = [
-    { label: 'Total búsquedas', value: totalSearches, icon: Briefcase, color: 'bg-brand-100 text-brand-700' },
-    { label: 'Búsquedas externas', value: externalSearches, icon: Building2, color: 'bg-blue-100 text-blue-700' },
-    { label: 'Búsquedas internas', value: internalSearches, icon: Users, color: 'bg-purple-100 text-purple-700' },
-    { label: 'Total candidatos', value: candidates.length, icon: Users, color: 'bg-orange-100 text-orange-700' },
-    { label: 'Ingresos concretados', value: ingresados, icon: TrendingUp, color: 'bg-green-100 text-green-700' },
+    { label: 'Total búsquedas', valor: totalSearches, icono: Briefcase, color: '#1FA3DF' },
+    { label: 'Búsquedas externas', valor: externalSearches, icono: Globe, color: '#0EA5A4' },
+    { label: 'Búsquedas internas', valor: internalSearches, icono: Building2, color: '#6366F1' },
+    { label: 'Total candidatos', valor: candidates.length, icono: Users, color: '#8B5CF6' },
+    { label: 'Ingresos concretados', valor: ingresados, icono: UserCheck, color: '#22A06B' },
   ]
 
   return (
-    <div className="space-y-6">
-      <div className="flex justify-end">
+    <div className="space-y-4">
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <p className="text-sm text-gray-600">Incluye las búsquedas abiertas, en pausa y cerradas.</p>
         <ExportButtons
           getExport={() => ({
             fileName: 'Reporte de busquedas',
@@ -77,9 +103,9 @@ export default function ReportesView() {
               {
                 title: 'Resumen',
                 sheetName: 'Resumen',
-                kpis: STAT_CARDS.map((c) => ({ label: c.label, value: c.value })),
-                columns: [{ key: 'fullStage', header: 'Etapa' }, { key: 'cantidad', header: 'Candidatos' }],
-                rows: stageData,
+                kpis: STAT_CARDS.map((c) => ({ label: c.label, value: c.valor })),
+                columns: [{ key: 'tipo', header: 'Búsqueda' }, { key: 'nombre', header: 'Etapa' }, { key: 'cantidad', header: 'Candidatos' }],
+                rows: etapasExport,
               },
               {
                 title: 'Candidatos',
@@ -91,73 +117,19 @@ export default function ReportesView() {
           })}
         />
       </div>
-      {/* Stat cards */}
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-        {STAT_CARDS.map(({ label, value, icon: Icon, color }) => (
-          <div key={label} className="bg-white rounded-xl border border-line p-4">
-            <div className={`inline-flex p-2 rounded-lg ${color} mb-2`}>
-              <Icon className="w-4 h-4" />
-            </div>
-            <p className="text-2xl font-bold text-gray-800">{value}</p>
-            <p className="text-xs text-gray-500 mt-0.5">{label}</p>
-          </div>
-        ))}
-      </div>
+      <TarjetasResumen items={STAT_CARDS} columnas="lg:grid-cols-5" />
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {/* Funnel by stage */}
-        <div className="bg-white rounded-xl border border-line p-4">
-          <h3 className="font-semibold text-gray-800 mb-4">Candidatos por etapa</h3>
-          {candidates.length === 0 ? (
-            <p className="text-sm text-gray-400 text-center py-8">Sin datos todavía</p>
-          ) : (
-            <ResponsiveContainer width="100%" height={260}>
-              <BarChart data={stageData} margin={{ top: 0, right: 0, left: -20, bottom: 60 }}>
-                <XAxis dataKey="stage" tick={{ fontSize: 10 }} angle={-35} textAnchor="end" interval={0} />
-                <YAxis tick={{ fontSize: 11 }} allowDecimals={false} />
-                <Tooltip
-                  formatter={(value, name, props) => [value, props.payload.fullStage]}
-                  contentStyle={{ fontSize: 12 }}
-                />
-                <Bar dataKey="cantidad" fill="#8b5cf6" radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          )}
-        </div>
-
-        {/* By consultora */}
-        <div className="bg-white rounded-xl border border-line p-4">
-          <h3 className="font-semibold text-gray-800 mb-4">Candidatos por consultora</h3>
-          {consultoraData.length === 0 ? (
-            <p className="text-sm text-gray-400 text-center py-8">Sin datos todavía</p>
-          ) : (
-            <ResponsiveContainer width="100%" height={260}>
-              <PieChart>
-                <Pie
-                  data={consultoraData}
-                  cx="50%"
-                  cy="50%"
-                  innerRadius={60}
-                  outerRadius={100}
-                  dataKey="value"
-                  label={({ name, percent }) => `${(percent * 100).toFixed(0)}%`}
-                  labelLine={false}
-                >
-                  {consultoraData.map((_, index) => (
-                    <Cell key={index} fill={COLORS[index % COLORS.length]} />
-                  ))}
-                </Pie>
-                <Tooltip contentStyle={{ fontSize: 12 }} />
-                <Legend iconSize={10} wrapperStyle={{ fontSize: 12 }} />
-              </PieChart>
-            </ResponsiveContainer>
-          )}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+        <Barras titulo="Etapas de las externas" datos={externas} />
+        <div className="space-y-4">
+          <Barras titulo="Etapas de las internas" datos={internas} />
+          <Barras titulo="Externas por consultora" datos={consultoraData} />
         </div>
       </div>
 
       {/* Per search detail */}
-      <div className="bg-white rounded-xl border border-line p-4">
-        <h3 className="font-semibold text-gray-800 mb-4">Detalle por búsqueda</h3>
+      <div className="bg-white rounded-2xl border border-line p-4">
+        <h3 className="font-bold text-ink mb-3">Detalle por búsqueda</h3>
         {searches.length === 0 ? (
           <p className="text-sm text-gray-400 text-center py-4">Sin búsquedas todavía</p>
         ) : (
@@ -184,7 +156,7 @@ export default function ReportesView() {
                       <td className="py-2 pr-4 font-medium text-gray-800">{s.name}</td>
                       <td className="py-2 pr-4">
                         <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${
-                          s.type === 'externa' ? 'bg-blue-50 text-blue-700' : 'bg-purple-50 text-purple-700'
+                          s.type === 'externa' ? 'bg-teal-50 text-teal-700' : 'bg-indigo-50 text-indigo-700'
                         }`}>
                           {s.type === 'externa' ? 'Externa' : 'Interna'}
                         </span>
@@ -192,7 +164,7 @@ export default function ReportesView() {
                       <td className="py-2 pr-4 text-center text-gray-600">{searchCandidates.length}</td>
                       <td className="py-2">
                         {searchCandidates.length > 0 ? (
-                          <span className="text-xs text-gray-600">{mostAdvanced}</span>
+                          <span className="text-xs text-ink inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-full" style={{ background: colorEtapa(s.type, mostAdvanced) }} />{mostAdvanced}</span>
                         ) : (
                           <span className="text-xs text-gray-300">—</span>
                         )}

@@ -1,10 +1,10 @@
 import { useState, useEffect, useRef } from 'react'
 import { supabase } from '../../lib/supabase'
-import { X, Upload, Download, Trash2, FileText, ExternalLink, History, Sparkles, Loader2, ClipboardCheck, User, ChevronDown, ChevronUp, PhoneCall } from 'lucide-react'
+import { X, Upload, Download, Trash2, FileText, ExternalLink, History, Sparkles, Loader2, ClipboardCheck, User, ChevronDown, ChevronUp, PhoneCall, Mail, Phone } from 'lucide-react'
 import { textoDelCv, datosDelCv } from '../../lib/leerCv'
 import { CONSULTORAS, RESULTADO_OPTIONS } from '../../lib/constants'
 import SelectLista from '../common/SelectLista'
-import { etapasDe, esDescarte, colorEtapa, pideReferencias } from '../../lib/busquedas'
+import { etapasDe, embudoDe, esDescarte, colorEtapa, pideReferencias, iniciales } from '../../lib/busquedas'
 import { tenue } from '../../lib/colores'
 import { safeName } from '../../lib/files'
 
@@ -234,20 +234,45 @@ export default function CandidatePanel({ search, candidate, etapaInicial, psicol
     onClose()
   }
 
+  const embudo = embudoDe(search, [candidate?.stage, etapaInicial])
+  const paso = embudo.indexOf(form.stage)
+  const colorActual = colorEtapa(search.type, form.stage)
+  const linkedinOk = /^https:\/\/([a-z]+\.)?linkedin\.com\//i.test(form.linkedin)
+  const acceso = 'inline-flex items-center gap-1.5 text-xs font-semibold text-brand-700 bg-brand-50 hover:bg-brand-100 rounded-lg px-2.5 py-1.5 max-w-full'
+
   return (
     <div className="fixed inset-0 bg-black/30 z-50 flex justify-end" onClick={onClose}>
-      <div className="bg-white w-full max-w-md h-full overflow-y-auto shadow-xl" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center justify-between px-5 py-4 border-b sticky top-0 bg-white z-10">
-          <div className="min-w-0">
-            <h3 className="font-semibold text-gray-800 truncate">{candidate ? candidate.name : 'Agregar candidato'}</h3>
-            <p className="text-xs text-gray-400 truncate">{search.name}</p>
+      <div className="bg-white w-full max-w-xl h-full overflow-y-auto shadow-xl" onClick={(e) => e.stopPropagation()}>
+        <div className="px-5 py-4 border-b border-line sticky top-0 bg-white z-10">
+          <div className="flex items-center gap-3">
+            <span className="w-11 h-11 rounded-full text-white text-sm font-bold flex items-center justify-center shrink-0" style={{ background: colorActual }}>
+              {candidate ? iniciales(candidate.name) || '?' : <User className="w-5 h-5" />}
+            </span>
+            <div className="min-w-0 flex-1">
+              <h3 className="font-bold text-ink text-lg leading-tight truncate">{candidate ? candidate.name : 'Agregar candidato'}</h3>
+              <p className="text-sm text-gray-500 truncate">{search.name}</p>
+            </div>
+            <button onClick={onClose} title="Cerrar" className="text-gray-400 hover:text-gray-600 shrink-0"><X className="w-5 h-5" /></button>
           </div>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-600"><X className="w-5 h-5" /></button>
+          <div className="mt-3">
+            <div className="flex gap-1" aria-hidden="true">
+              {embudo.map((s, i) => <span key={s} title={s} className="h-1.5 flex-1 rounded-full" style={{ background: i <= paso ? colorEtapa(search.type, s) : '#E2E8F0' }} />)}
+            </div>
+            <p className="text-xs text-gray-500 mt-1.5">{paso >= 0 ? `Etapa ${paso + 1} de ${embudo.length}: ` : 'Fuera del proceso: '}<span className="font-semibold text-ink">{form.stage}</span></p>
+          </div>
         </div>
 
         <form onSubmit={guardar} className="p-5 space-y-3">
           {/* Fuera del desplegable, así el botón violeta funciona aunque esté cerrado */}
           <input ref={cvRef} type="file" accept=".pdf,.doc,.docx,image/*" className="hidden" onChange={elegirCv} />
+          {candidate && (form.email || form.telefono || linkedinOk || candidate.cv_path) && (
+            <div className="flex flex-wrap gap-2">
+              {candidate.cv_path && <button type="button" onClick={bajarCv} className={acceso}><FileText className="w-3.5 h-3.5 shrink-0" />Bajar CV</button>}
+              {form.email && <a href={`mailto:${form.email}`} className={acceso}><Mail className="w-3.5 h-3.5 shrink-0" /><span className="truncate">{form.email}</span></a>}
+              {form.telefono && <a href={`tel:${form.telefono.replace(/[^\d+]/g, '')}`} className={acceso}><Phone className="w-3.5 h-3.5 shrink-0" />{form.telefono}</a>}
+              {linkedinOk && <a href={form.linkedin} target="_blank" rel="noopener noreferrer" className={acceso}><ExternalLink className="w-3.5 h-3.5 shrink-0" />LinkedIn</a>}
+            </div>
+          )}
           {!candidate && !cv && (
             <button type="button" onClick={() => cvRef.current?.click()}
               className="w-full rounded-xl border-2 border-dashed border-violet-300 bg-violet-50 hover:bg-violet-100 text-violet-700 py-3 px-4 text-sm font-semibold flex items-center justify-center gap-2 transition-colors">
@@ -392,7 +417,7 @@ export default function CandidatePanel({ search, candidate, etapaInicial, psicol
                 <label className="block text-sm font-medium text-gray-700 mb-1">LinkedIn</label>
                 <div className="flex gap-2">
                   <input maxLength={300} value={form.linkedin} onChange={set('linkedin')} className={input} placeholder="https://www.linkedin.com/in/..." />
-                  {/^https:\/\/([a-z]+\.)?linkedin\.com\//i.test(form.linkedin) && (
+                  {linkedinOk && (
                     <a href={form.linkedin} target="_blank" rel="noopener noreferrer" title="Abrir LinkedIn" className="shrink-0 w-10 flex items-center justify-center border border-gray-300 rounded-lg text-brand-600 hover:bg-brand-50">
                       <ExternalLink className="w-4 h-4" />
                     </a>
@@ -427,7 +452,7 @@ export default function CandidatePanel({ search, candidate, etapaInicial, psicol
           )}
 
           {error && <p className="text-red-500 text-xs">{error}</p>}
-          <div className="flex gap-3 pt-1">
+          <div className="flex gap-3 sticky bottom-0 bg-white border-t border-line -mx-5 px-5 py-3">
             {candidate && (
               <button type="button" onClick={borrar} title="Borrar candidato" className="border border-red-200 text-red-500 hover:bg-red-50 rounded-lg px-3">
                 <Trash2 className="w-4 h-4" />

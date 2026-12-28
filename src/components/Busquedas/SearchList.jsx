@@ -1,15 +1,24 @@
 import { useState, useEffect, useCallback } from 'react'
 import { supabase } from '../../lib/supabase'
-import { Plus, FolderOpen, Briefcase, Filter, ChevronLeft, ChevronRight, Users, Flame, UserCheck } from 'lucide-react'
+import { Plus, FolderOpen, Briefcase, Search, SlidersHorizontal, Users, Flame, UserCheck, LayoutGrid, Rows3, X } from 'lucide-react'
 import SearchRow from './SearchRow'
 import SearchFormModal from './SearchFormModal'
 import CandidatePanel from './CandidatePanel'
 import { CONSULTORAS } from '../../lib/constants'
 import { useListas } from '../../lib/listas'
-import { ESTADOS_BUSQUEDA, esDescarte } from '../../lib/busquedas'
+import { ESTADOS_BUSQUEDA, PRIORIDADES, esDescarte } from '../../lib/busquedas'
 import TarjetasResumen from '../common/TarjetasResumen'
 
 const SIN_FILTROS = { puesto: '', estado: '', area: '', lider: '', consultora: '', fuente: '', desde: '', hasta: '' }
+const EXTRAS = ['estado', 'fuente', 'desde', 'hasta'] // los que van en "Más filtros"
+const ORDENES = { nuevas: 'Más nuevas primero', viejas: 'Más antiguas primero', prioridad: 'Por prioridad' }
+const VISTA = 'busquedas-vista'
+
+const fechaDe = (s) => s.fecha_apertura || s.created_at?.slice(0, 10) || ''
+const peso = (s) => { const i = PRIORIDADES.indexOf(s.prioridad); return i < 0 ? PRIORIDADES.length : i }
+const ordenar = (lista, orden) => (orden === 'nuevas' ? lista : [...lista].sort((a, b) => (
+  (orden === 'prioridad' && peso(a) - peso(b)) || fechaDe(a).localeCompare(fechaDe(b)))))
+const vistaGuardada = () => { try { return localStorage.getItem(VISTA) === 'resumen' ? 'resumen' : 'tablero' } catch { return 'tablero' } }
 
 export default function SearchList({ type }) {
   const { listas } = useListas()
@@ -18,9 +27,10 @@ export default function SearchList({ type }) {
   const [loading, setLoading] = useState(true)
   const [formSearch, setFormSearch] = useState(null) // null | { search }
   const [panel, setPanel] = useState(null) // null | { search, candidate, etapa }
-  const [borrador, setBorrador] = useState(SIN_FILTROS)
   const [filtros, setFiltros] = useState(SIN_FILTROS)
-  const [verFiltros, setVerFiltros] = useState(() => typeof window === 'undefined' || window.innerWidth >= 1100)
+  const [verExtras, setVerExtras] = useState(false)
+  const [orden, setOrden] = useState('nuevas')
+  const [vista, setVista] = useState(vistaGuardada)
 
   const fetchData = useCallback(async () => {
     const [{ data: s }, { data: c }] = await Promise.all([
@@ -48,9 +58,9 @@ export default function SearchList({ type }) {
   const psicologas = [...new Set(candidates.map((c) => c.psicologa).filter(Boolean))].sort()
   const candidatosDe = (id) => candidates.filter((c) => c.search_id === id)
 
-  const visibles = searches.filter((s) => {
+  const visibles = ordenar(searches.filter((s) => {
     const f = filtros
-    const fecha = s.fecha_apertura || s.created_at?.slice(0, 10)
+    const fecha = fechaDe(s)
     if (f.puesto && !s.name.toLowerCase().includes(f.puesto.trim().toLowerCase())) return false
     if (f.estado && (s.status || 'activa') !== f.estado) return false
     if (f.area && s.area !== f.area) return false
@@ -61,100 +71,29 @@ export default function SearchList({ type }) {
     if (f.desde && (!fecha || fecha < f.desde)) return false
     if (f.hasta && (!fecha || fecha > f.hasta)) return false
     return true
-  })
+  }), orden)
   const hayFiltros = Object.values(filtros).some(Boolean)
 
-  const set = (k) => (e) => setBorrador((b) => ({ ...b, [k]: e.target.value }))
-  const campo = 'w-full border border-gray-300 rounded-full px-4 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-400'
-  const label = 'block text-sm font-medium text-gray-700 mb-1.5'
+  const extrasUsados = EXTRAS.filter((k) => filtros[k]).length
+
+  const set = (k) => (e) => setFiltros((f) => ({ ...f, [k]: e.target.value }))
+  const cambiarVista = (v) => { setVista(v); try { localStorage.setItem(VISTA, v) } catch { /* sin memoria del navegador */ } }
+  // El filtro que está en uso queda pintado, para que se note
+  const campo = (k) => `h-10 border rounded-lg px-3 text-sm focus:outline-none focus:ring-2 focus:ring-brand-400 ${filtros[k] ? 'border-brand-500 bg-brand-50 text-brand-800 font-semibold' : 'border-gray-300 bg-white text-gray-700'}`
 
   if (loading) return <div className="flex items-center justify-center h-48 text-gray-400">Cargando...</div>
 
   return (
-    <div className="flex gap-4 items-start">
-      {verFiltros ? (
-        <aside className="w-64 shrink-0 bg-white rounded-xl border border-line overflow-hidden sticky top-4">
-          <div className="flex items-center justify-between px-4 py-3 bg-brand-600 text-white">
-            <span className="font-semibold flex items-center gap-2"><Filter className="w-4 h-4" />Filtros</span>
-            <button onClick={() => setVerFiltros(false)} title="Ocultar filtros" className="hover:bg-white/15 rounded p-0.5"><ChevronLeft className="w-4 h-4" /></button>
-          </div>
-          <form onSubmit={(e) => { e.preventDefault(); setFiltros(borrador) }} className="p-4 space-y-3 bg-brand-50/40">
-            <div>
-              <label className={label}>Puesto</label>
-              <input value={borrador.puesto} onChange={set('puesto')} placeholder="Buscar puesto" className={campo} />
-            </div>
-            <div>
-              <label className={label}>Estado</label>
-              <select value={borrador.estado} onChange={set('estado')} className={campo}>
-                <option value="">Abiertas y en pausa</option>
-                {ESTADOS_BUSQUEDA.map((e) => <option key={e.id} value={e.id}>{e.label}</option>)}
-              </select>
-            </div>
-            <div>
-              <label className={label}>Área</label>
-              <select value={borrador.area} onChange={set('area')} className={campo}>
-                <option value="">Todas</option>
-                {listas.area.map((a) => <option key={a} value={a}>{a}</option>)}
-              </select>
-            </div>
-            <div>
-              <label className={label}>Líder</label>
-              <select value={borrador.lider} onChange={set('lider')} className={campo}>
-                <option value="">Todos</option>
-                {lideres.map((l) => <option key={l} value={l}>{l}</option>)}
-              </select>
-            </div>
-            {type === 'externa' && (
-              <div>
-                <label className={label}>Consultora</label>
-                <select value={borrador.consultora} onChange={set('consultora')} className={campo}>
-                  <option value="">Todas</option>
-                  <option value="-">Sin consultora (RRHH)</option>
-                  {consultoras.map((c) => <option key={c} value={c}>{c}</option>)}
-                </select>
-              </div>
-            )}
-            <div>
-              <label className={label}>Fuente</label>
-              <select value={borrador.fuente} onChange={set('fuente')} className={campo}>
-                <option value="">Todas</option>
-                {listas.fuente.map((f) => <option key={f} value={f}>{f}</option>)}
-              </select>
-            </div>
-            <div>
-              <label className={label}>Apertura</label>
-              <div className="grid grid-cols-2 gap-2">
-                <input type="date" value={borrador.desde} onChange={set('desde')} title="Desde" className="border border-gray-300 rounded-lg px-2 py-1.5 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-brand-400" />
-                <input type="date" value={borrador.hasta} onChange={set('hasta')} title="Hasta" className="border border-gray-300 rounded-lg px-2 py-1.5 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-brand-400" />
-              </div>
-              <p className="text-[11px] text-gray-400 mt-1">Filtrar por fecha de apertura</p>
-            </div>
-            <div className="flex gap-2 pt-2 border-t border-line">
-              <button type="submit" className="flex-1 bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium rounded-full py-2">Aplicar filtros</button>
-              <button type="button" onClick={() => { setBorrador(SIN_FILTROS); setFiltros(SIN_FILTROS) }} className="px-3 border border-gray-300 text-gray-600 text-sm rounded-full hover:bg-white">Limpiar</button>
-            </div>
-          </form>
-        </aside>
-      ) : (
-        <button onClick={() => setVerFiltros(true)} title="Mostrar filtros"
-          className="shrink-0 bg-brand-600 hover:bg-brand-700 text-white rounded-xl px-2 py-3 flex flex-col items-center gap-1 sticky top-4">
-          <Filter className="w-4 h-4" /><ChevronRight className="w-4 h-4" />
-        </button>
-      )}
-
-      <div className="flex-1 min-w-0 space-y-3">
+    <div>
+      <div className="space-y-4">
         <div className="flex items-center justify-between gap-3 flex-wrap">
-          <h2 className="text-xl font-bold text-ink flex items-center gap-2">
-            <span className="w-9 h-9 rounded-xl bg-brand-500 text-white flex items-center justify-center"><Briefcase className="w-5 h-5" /></span>
-            Vacantes en gestión <span className="text-brand-500">({visibles.reduce((s, b) => s + (b.vacantes || 1), 0)})</span>
+          <h2 className="text-xl font-bold text-ink">
+            Vacantes en gestión <span className="text-brand-600">({visibles.reduce((s, b) => s + (b.vacantes || 1), 0)})</span>
           </h2>
-          <div className="flex items-center gap-3">
-            {hayFiltros && <span className="text-xs text-gray-500">{visibles.length} de {searches.length} búsquedas</span>}
-            <button onClick={() => setFormSearch({ search: null })}
-              className="flex items-center gap-2 bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium px-4 py-2 rounded-lg">
-              <Plus className="w-4 h-4" />Nueva búsqueda
-            </button>
-          </div>
+          <button onClick={() => setFormSearch({ search: null })}
+            className="flex items-center gap-2 bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold px-4 h-10 rounded-lg">
+            <Plus className="w-4 h-4" />Nueva búsqueda
+          </button>
         </div>
 
         {(() => {
@@ -162,13 +101,85 @@ export default function SearchList({ type }) {
           const cs = candidates.filter((c) => ids.has(c.search_id))
           return (
             <TarjetasResumen items={[
-              { label: 'Búsquedas abiertas', valor: visibles.length, icono: Briefcase, color: '#1FA3DF' },
+              { label: 'Búsquedas abiertas', valor: visibles.filter((b) => b.status !== 'pausa').length, icono: Briefcase, color: '#1FA3DF' },
               { label: 'Candidatos en proceso', valor: cs.filter((c) => !esDescarte(c.stage) && c.stage !== 'Ingreso').length, icono: Users, color: '#8B5CF6' },
               { label: 'Prioridad alta', valor: visibles.filter((b) => b.prioridad === 'Alta').length, icono: Flame, color: '#E5484D' },
               { label: 'Listos para ingresar', valor: cs.filter((c) => c.stage === 'Ingreso').length, icono: UserCheck, color: '#22A06B' },
             ]} />
           )
         })()}
+
+        <div className="bg-white rounded-2xl border border-line p-3 space-y-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative flex-1 min-w-[12rem]">
+              <Search className="w-4 h-4 text-gray-400 absolute left-3 top-3 pointer-events-none" />
+              <input value={filtros.puesto} onChange={set('puesto')} placeholder="Buscar un puesto" aria-label="Buscar un puesto" className={`${campo('puesto')} w-full pl-9`} />
+            </div>
+            <select aria-label="Área" value={filtros.area} onChange={set('area')} className={campo('area')}>
+              <option value="">Todas las áreas</option>
+              {listas.area.map((a) => <option key={a} value={a}>{a}</option>)}
+            </select>
+            <select aria-label="Líder" value={filtros.lider} onChange={set('lider')} className={campo('lider')}>
+              <option value="">Todos los líderes</option>
+              {lideres.map((l) => <option key={l} value={l}>{l}</option>)}
+            </select>
+            {type === 'externa' && (
+              <select aria-label="Consultora" value={filtros.consultora} onChange={set('consultora')} className={campo('consultora')}>
+                <option value="">Todas las consultoras</option>
+                <option value="-">Sin consultora (RRHH)</option>
+                {consultoras.map((c) => <option key={c} value={c}>{c}</option>)}
+              </select>
+            )}
+            <button onClick={() => setVerExtras((v) => !v)} aria-expanded={verExtras}
+              className={`h-10 px-3 rounded-lg border text-sm font-medium flex items-center gap-2 ${verExtras || extrasUsados ? 'border-brand-500 bg-brand-50 text-brand-700' : 'border-gray-300 text-gray-700 hover:bg-gray-50'}`}>
+              <SlidersHorizontal className="w-4 h-4" />Más filtros{extrasUsados > 0 && ` (${extrasUsados})`}
+            </button>
+          </div>
+          {verExtras && (
+            <div className="flex flex-wrap items-end gap-3 pt-3 border-t border-line">
+              <label className="text-xs font-medium text-gray-600">Estado
+                <select value={filtros.estado} onChange={set('estado')} className={`${campo('estado')} block mt-1`}>
+                  <option value="">Abiertas y en pausa</option>
+                  {ESTADOS_BUSQUEDA.map((e) => <option key={e.id} value={e.id}>{e.label}</option>)}
+                </select>
+              </label>
+              <label className="text-xs font-medium text-gray-600">Fuente
+                <select value={filtros.fuente} onChange={set('fuente')} className={`${campo('fuente')} block mt-1`}>
+                  <option value="">Todas</option>
+                  {listas.fuente.map((f) => <option key={f} value={f}>{f}</option>)}
+                </select>
+              </label>
+              <label className="text-xs font-medium text-gray-600">Abierta desde
+                <input type="date" value={filtros.desde} onChange={set('desde')} className={`${campo('desde')} block mt-1`} />
+              </label>
+              <label className="text-xs font-medium text-gray-600">Abierta hasta
+                <input type="date" value={filtros.hasta} onChange={set('hasta')} className={`${campo('hasta')} block mt-1`} />
+              </label>
+            </div>
+          )}
+        </div>
+
+        <div className="flex items-center justify-between gap-3 flex-wrap">
+          <div className="flex items-center gap-3 text-sm text-gray-600">
+            <span>{hayFiltros ? `${visibles.length} de ${searches.length} búsquedas` : `${searches.length} búsqueda${searches.length === 1 ? '' : 's'}`}</span>
+            {hayFiltros && (
+              <button onClick={() => setFiltros(SIN_FILTROS)} className="text-brand-700 font-medium hover:underline flex items-center gap-1"><X className="w-3.5 h-3.5" />Quitar filtros</button>
+            )}
+          </div>
+          <div className="flex items-center gap-2 flex-wrap">
+            <select aria-label="Ordenar" value={orden} onChange={(e) => setOrden(e.target.value)} className="h-9 border border-gray-300 rounded-lg px-2 text-sm text-gray-700 bg-white focus:outline-none focus:ring-2 focus:ring-brand-400">
+              {Object.entries(ORDENES).map(([k, t]) => <option key={k} value={k}>{t}</option>)}
+            </select>
+            <div className="flex border border-gray-300 rounded-lg overflow-hidden bg-white">
+              {[['tablero', 'Con candidatos', LayoutGrid], ['resumen', 'Resumida', Rows3]].map(([v, texto, Icono]) => (
+                <button key={v} onClick={() => cambiarVista(v)} aria-pressed={vista === v}
+                  className={`h-9 px-3 text-sm font-medium flex items-center gap-1.5 ${vista === v ? 'bg-brand-600 text-white' : 'text-gray-600 hover:bg-gray-50'}`}>
+                  <Icono className="w-4 h-4" />{texto}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
 
         {visibles.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-48 text-gray-400 bg-white rounded-xl border border-dashed border-line-strong">
@@ -177,7 +188,8 @@ export default function SearchList({ type }) {
           </div>
         ) : visibles.map((s) => (
           <SearchRow
-            key={s.id}
+            key={`${s.id}-${vista}`}
+            abiertaInicial={vista === 'tablero'}
             search={s}
             candidates={candidatosDe(s.id)}
             onRefresh={fetchData}

@@ -8,6 +8,15 @@ import { MODALIDADES, PRIORIDADES, SENIORITIES } from '../../lib/busquedas'
 
 const hoy = () => new Date().toISOString().slice(0, 10)
 
+function Parte({ titulo, children }) {
+  return (
+    <fieldset className="border border-line rounded-xl p-4">
+      <legend className="px-1.5 text-sm font-bold text-brand-700">{titulo}</legend>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">{children}</div>
+    </fieldset>
+  )
+}
+
 export default function SearchFormModal({ type, search, onClose, onSaved }) {
   const { listas } = useListas()
   const [form, setForm] = useState({
@@ -58,19 +67,19 @@ export default function SearchFormModal({ type, search, onClose, onSaved }) {
 
   return (
     <div className="fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
-        <div className="flex items-center justify-between p-5 border-b">
-          <h3 className="font-semibold text-gray-800">
+      <div className="bg-white rounded-2xl shadow-xl w-full max-w-2xl max-h-[92vh] overflow-y-auto">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-line sticky top-0 bg-white z-10">
+          <h3 className="font-bold text-lg text-ink">
             {search ? 'Editar búsqueda' : `Nueva búsqueda ${type === 'externa' ? 'externa' : 'interna'}`}
           </h3>
           <button onClick={onClose} className="text-gray-400 hover:text-gray-600"><X className="w-5 h-5" /></button>
         </div>
-        <form onSubmit={handleSubmit} className="p-5 space-y-3">
-          <div>
+        <form onSubmit={handleSubmit} className="p-5 pb-0 space-y-4">
+          <Parte titulo="El puesto">
+          <div className="sm:col-span-2">
             <label className="block text-sm font-medium text-gray-700 mb-1">Puesto / búsqueda *</label>
             <input ref={ref} required maxLength={200} value={form.name} onChange={set('name')} className={input} placeholder="Ej: Desarrollador/a .NET Sr" />
           </div>
-          <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Área</label>
               <SelectLista lista="area" value={form.area} onChange={(v) => setForm((f) => ({ ...f, area: v }))} className={input} />
@@ -83,13 +92,15 @@ export default function SearchFormModal({ type, search, onClose, onSaved }) {
               </select>
               <p className="text-[11px] text-gray-500 mt-1">{type === 'interna' ? 'Mando medio: evaluación de potencial. El resto: psicotécnico.' : 'SSR y SR habilitan las referencias laborales.'}</p>
             </div>
-            <div className="col-span-2">
+          </Parte>
+          <Parte titulo="Quién la pide y cómo se trabaja">
+            <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Líder que la pidió</label>
               <input list="lideres-busqueda" maxLength={120} value={form.solicitante} onChange={set('solicitante')} className={input} />
               <datalist id="lideres-busqueda">{listas.lider.map((s) => <option key={s} value={s} />)}</datalist>
             </div>
             {type === 'externa' && (
-              <div className="col-span-2">
+              <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Consultora que toma la búsqueda</label>
                 <input list="consultoras-busqueda" maxLength={120} value={form.consultora} onChange={set('consultora')} className={input} placeholder="Vacío si la hace RRHH" />
                 <datalist id="consultoras-busqueda">{CONSULTORAS.filter((c) => c.startsWith('Consultora')).map((c) => <option key={c} value={c} />)}</datalist>
@@ -120,13 +131,13 @@ export default function SearchFormModal({ type, search, onClose, onSaved }) {
               <label className="block text-sm font-medium text-gray-700 mb-1">Fecha de apertura</label>
               <input type="date" value={form.fecha_apertura} onChange={set('fecha_apertura')} className={input} />
             </div>
-          </div>
+          </Parte>
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Notas</label>
-            <textarea rows={2} value={form.notes} onChange={set('notes')} className={`${input} resize-none`} placeholder="Perfil, requisitos, etc." />
+            <textarea rows={3} value={form.notes} onChange={set('notes')} className={`${input} resize-none`} placeholder="Perfil, requisitos, etc." />
           </div>
           {error && <p className="text-red-500 text-xs">{error}</p>}
-          <div className="flex gap-3 pt-2">
+          <div className="flex gap-3 sticky bottom-0 bg-white border-t border-line -mx-5 px-5 py-3">
             <button type="button" onClick={onClose} className="flex-1 border border-gray-300 text-gray-700 rounded-lg py-2 text-sm hover:bg-gray-50">Cancelar</button>
             <button type="submit" disabled={loading} className="flex-1 bg-brand-600 hover:bg-brand-700 text-white rounded-lg py-2 text-sm font-medium disabled:opacity-50">
               {loading ? 'Guardando...' : search ? 'Guardar' : 'Crear búsqueda'}
