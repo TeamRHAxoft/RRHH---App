@@ -1,10 +1,14 @@
 import { useState } from 'react'
-import { X, Mail } from 'lucide-react'
+import { X, Send } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { EMPRESAS, mismoNombre, opcionesDe, pasosDelLugar } from '../../lib/estructuraOnboarding'
 import { normalizar } from '../../lib/evaluacionPersonal'
-import { fecha, mailOnboarding } from '../../lib/enviosIngreso'
-import { FALTA_USUARIO, PRIMERA_VEZ } from '../../lib/entrada'
+import { fecha, textoOnboarding } from '../../lib/enviosIngreso'
+import { PRIMERA_VEZ } from '../../lib/entrada'
+import { armarMail, mailValido } from '../../lib/mail'
+import { accesoDe, problemaAcceso } from '../../lib/accesoDe'
+import AvisoAcceso from '../common/AvisoAcceso'
+import MailAbierto from '../common/MailAbierto'
 import AvancePersona, { ListaDePasos } from '../Onboarding/AvancePersona'
 import { Estrellas } from '../Onboarding/MiAvance'
 
@@ -28,37 +32,37 @@ export default function OnboardingIngreso({ persona, onboarding, recorrido, acce
     mail: persona.mail_colaborador || '', lider: persona.lider || persona.solicitado_por || '', mailLider: persona.mail_lider || '',
   }))
   const [guardando, setGuardando] = useState(false)
-  const [guardado, setGuardado] = useState(false)
+  const [hecho, setHecho] = useState(null) // 'guardado' o el mail recién abierto
+  const [cambiar, setCambiar] = useState(!recorrido) // se ven los datos para enviar o corregir
   const [error, setError] = useState('')
-  const set = (x) => { setF((a) => ({ ...a, ...x })); setGuardado(false); setError('') }
+  const set = (x) => { setF((a) => ({ ...a, ...x })); setHecho(null); setError('') }
 
   const o = opcionesDe(estructura, f)
   const lugar = { empresa: f.empresa, area: o.area, equipo: o.equipo, puesto: o.puesto }
   const completo = o.area && (!o.equipos.length || o.equipo) && (!o.puestos.length || o.puesto)
   const suyos = completo ? pasosDelLugar(pasos, lugar) : []
   const mail = f.mail.trim().toLowerCase()
-  const acceso = accesos.find((a) => a.email === mail)
-  const conOtroMail = !acceso && accesos.find((a) => normalizar(a.nombre) === normalizar(persona.nombre_apellido))
+  const acceso = accesoDe(accesos, { nombre: persona.nombre_apellido, mail, rol: 'colaborador' })
   const accesoLider = accesos.some((a) => a.rol === 'lider' && ((f.lider.trim() && normalizar(a.nombre) === normalizar(f.lider)) || (f.mailLider.trim() && a.email === f.mailLider.trim().toLowerCase())))
-  const enlace = mailOnboarding(persona, { mail, enlace: `${window.location.origin}/?ir=onboarding`, comoEntra: PRIMERA_VEZ })
+  const texto = textoOnboarding(persona, { enlace: `${window.location.origin}/?ir=onboarding`, comoEntra: PRIMERA_VEZ })
 
   const guardar = async (abrirMail) => {
     const problema = !completo ? 'Elegí el área, el equipo y el puesto.'
-      : !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail) ? 'Falta el mail de la persona.'
-        : conOtroMail ? `${conOtroMail.nombre} ya tiene acceso con otro mail: ${conOtroMail.email}. Usá ese o, si está mal, sacalo desde el ícono Accesos y volvé a guardar.` : ''
+      : abrirMail && !suyos.length ? 'Ese puesto todavía no tiene pasos. Cargalos en la solapa Onboarding antes de enviarlo.'
+        : !mailValido(mail) ? `Falta el mail de ${persona.nombre_apellido}, o está mal escrito.` : problemaAcceso(acceso, persona.nombre_apellido)
     if (problema) { setError(problema); return }
     setGuardando(true); setError('')
     try {
       ok(await supabase.from('ingresos').update({ mail_colaborador: mail, lider: f.lider.trim() || null, mail_lider: f.mailLider.trim() || null, updated_at: new Date().toISOString() }).eq('id', persona.id))
-      const datos = { nombre: acceso?.nombre || persona.nombre_apellido, ...lugar }
+      const datos = { nombre: acceso.acceso?.nombre || persona.nombre_apellido, ...lugar }
       // Si se corrigió el mail, el avance que ya tenía va con el nuevo
       const cambioMail = recorrido && recorrido.email !== mail && !onboarding.recorridos.some((r) => r.email === mail)
       ok(cambioMail ? await supabase.from('onboarding_recorridos').update({ email: mail, ...datos }).eq('email', recorrido.email)
         : await supabase.from('onboarding_recorridos').upsert([{ email: mail, ...datos }], { onConflict: 'email' }))
-      if (!acceso) ok(await supabase.from('accesos').insert([{ email: mail, nombre: persona.nombre_apellido, rol: 'colaborador' }]))
+      if (acceso.clave === 'falta') ok(await supabase.from('accesos').insert([{ email: mail, nombre: persona.nombre_apellido, rol: 'colaborador' }]))
       await recargar()
-      setGuardado(true)
-      if (abrirMail) window.location.assign(enlace)
+      setHecho(abrirMail ? { mail, ...texto } : 'guardado'); setCambiar(false)
+      if (abrirMail) window.location.assign(armarMail(mail, texto.asunto, texto.cuerpo))
     } catch (e) { setError(e.message) }
     setGuardando(false)
   }
@@ -81,6 +85,7 @@ export default function OnboardingIngreso({ persona, onboarding, recorrido, acce
           <button onClick={onClose} aria-label="Cerrar" className="text-gray-400 hover:text-gray-600"><X className="w-5 h-5" /></button>
         </div>
         <div className="p-5 space-y-5 overflow-y-auto">
+          {hecho && (hecho === 'guardado' ? <p role="status" className="text-sm text-green-800 bg-green-50 rounded-lg px-3 py-2">Guardado.</p> : <MailAbierto {...hecho} />)}
           {recorrido && (
             <section aria-label="Su avance" className="border border-line rounded-xl p-4 space-y-3">
               <h4 className="font-semibold text-ink text-sm">Cómo viene</h4>
@@ -92,7 +97,7 @@ export default function OnboardingIngreso({ persona, onboarding, recorrido, acce
               </div>}
             </section>
           )}
-          <div className="space-y-3">
+          {cambiar && <><div className="space-y-3">
             {paso(1, 'Qué onboarding le toca')}
             <div className="grid sm:grid-cols-2 gap-3">
               <label className="text-sm font-medium text-gray-700">Empresa
@@ -104,28 +109,25 @@ export default function OnboardingIngreso({ persona, onboarding, recorrido, acce
             </div>
             {completo && (suyos.length
               ? <details className="border border-line rounded-lg px-3 py-2"><summary className="text-sm text-ink cursor-pointer">Va a ver <b>{suyos.length === 1 ? '1 paso' : `${suyos.length} pasos`}</b>. Tocá para verlos.</summary><div className="pt-3"><ListaDePasos pasos={pasos} lugar={lugar} /></div></details>
-              : <p className={aviso}>Todavía no hay pasos cargados ahí. Cargalos en la solapa Onboarding antes de mandárselo.</p>)}
+              : <p className={aviso}>Todavía no hay pasos cargados ahí. Cargalos en la solapa Onboarding antes de enviarlo.</p>)}
           </div>
           <div className="space-y-3">
             {paso(2, 'Quién lo recibe y quién lo sigue')}
             <label className="block text-sm font-medium text-gray-700">Mail de {persona.nombre_apellido}<input type="email" value={f.mail} maxLength={200} onChange={(e) => set({ mail: e.target.value })} className={input} /></label>
-            {mail && !conOtroMail && (acceso
-              ? <p className="text-sm text-green-800">Ya tiene acceso a la app{normalizar(acceso.nombre) !== normalizar(persona.nombre_apellido) && `, a nombre de ${acceso.nombre}`}.</p>
-              : <p className="text-sm text-ink-2">Al guardar se le da acceso como <b>Colaborador</b>. {FALTA_USUARIO}</p>)}
-            {conOtroMail && <p className={aviso}>{conOtroMail.nombre} ya tiene acceso con otro mail: {conOtroMail.email}. <button type="button" onClick={() => set({ mail: conOtroMail.email })} className="font-semibold underline">Usar ese</button>. Si está mal, sacalo desde el ícono Accesos y volvé acá.</p>}
+            <AvisoAcceso estado={acceso} nombre={persona.nombre_apellido} mail={mail} rol="colaborador" onUsarMail={(m) => set({ mail: m })} />
             <div className="grid sm:grid-cols-2 gap-3">
               <label className="text-sm font-medium text-gray-700">Líder que puede ver el avance<input value={f.lider} maxLength={200} onChange={(e) => set({ lider: e.target.value })} className={input} /></label>
               <label className="text-sm font-medium text-gray-700">Mail del líder<input type="email" value={f.mailLider} maxLength={200} onChange={(e) => set({ mailLider: e.target.value })} className={input} /></label>
             </div>
             {(f.lider.trim() || f.mailLider.trim()) && !accesoLider && <p className={aviso}>{f.lider.trim() || f.mailLider.trim()} todavía no tiene acceso de Líder con ese nombre o mail. Dáselo desde el ícono Accesos para que pueda ver el avance.</p>}
           </div>
+          </>}
           {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
-          {guardado && <p role="status" className="text-sm text-green-800 bg-green-50 rounded-lg px-3 py-2">Guardado. {suyos.length > 0 && <a href={enlace} className="font-semibold underline">Abrir el mail para mandárselo</a>}</p>}
         </div>
-        <div className="border-t p-4 flex flex-wrap gap-3">
-          <button type="button" onClick={onClose} className="border border-gray-300 text-gray-700 rounded-lg px-4 py-2 text-sm hover:bg-gray-50">Cerrar</button>
-          <button type="button" disabled={guardando} onClick={() => guardar(false)} className="border border-brand-600 text-brand-600 hover:bg-brand-50 rounded-lg px-4 py-2 text-sm font-medium disabled:opacity-50 sm:ml-auto">Solo guardar</button>
-          <button type="button" disabled={guardando || (completo && !suyos.length)} onClick={() => guardar(true)} className="flex items-center gap-1.5 bg-brand-600 hover:bg-brand-700 text-white rounded-lg px-4 py-2 text-sm font-medium disabled:opacity-50"><Mail className="w-4 h-4" />{guardando ? 'Guardando...' : 'Guardar y abrir el mail'}</button>
+        <div className="border-t p-4 flex flex-wrap items-center gap-x-4 gap-y-3">
+          {!cambiar && <button type="button" onClick={() => { setCambiar(true); setHecho(null) }} className="text-sm font-medium text-brand-600 hover:underline">Cambiar el puesto, el mail o el líder</button>}
+          {cambiar && <button type="button" disabled={guardando} onClick={() => guardar(false)} className="text-sm font-medium text-brand-600 hover:underline disabled:opacity-50">{recorrido ? 'Guardar los cambios sin reenviar' : 'Asignárselo sin mandar el mail'}</button>}
+          <button type="button" disabled={guardando} onClick={() => guardar(true)} className={`flex items-center gap-1.5 rounded-lg px-5 py-2.5 text-sm font-semibold disabled:opacity-50 ml-auto ${recorrido ? 'border border-gray-300 text-gray-700 hover:bg-gray-50' : 'bg-brand-600 hover:bg-brand-700 text-white'}`}><Send className="w-4 h-4" />{guardando ? 'Guardando...' : recorrido ? 'Reenviar el mail' : `Enviar a ${persona.nombre_apellido}`}</button>
         </div>
       </div>
     </div>

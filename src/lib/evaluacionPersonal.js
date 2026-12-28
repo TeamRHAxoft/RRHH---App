@@ -123,7 +123,7 @@ export function avisosDe(ev, filas, app) {
   const cuerpo = (nombre, texto) => `Hola${nombre ? ` ${nombre.split(',').reverse().map((x) => x.trim()).join(' ')}` : ''}:\n\n${texto}\n\nSe completa en la app: ${app}\nEntrá con tu usuario y abrí «Evaluación de Desempeño» en el menú.\n\nGracias,\nRecursos Humanos`
   const alColaborador = { para: 'colaborador', nombre: ev.colaborador }
   if (ev.lider_lista) {
-    return [{ ...alColaborador, id: 'responder', titulo: 'Al colaborador: leer y responder', asunto: `Tu ${nombreEvaluacion(ev)}`,
+    return [{ ...alColaborador, id: 'responder', columna: 'aviso_respuesta_el', ids: [ev.id], pide: 'Que lea la evaluación y responda.', asunto: `Tu ${nombreEvaluacion(ev)}`,
       cuerpo: cuerpo(ev.colaborador, 'Tu líder terminó tu evaluación y ya la podés leer.\n\nPor favor escribí tus comentarios finales para cerrarla.') }]
   }
   const lider = ev.lider?.trim() || ''
@@ -132,13 +132,16 @@ export function avisosDe(ev, filas, app) {
   if (debe.length > 15) nombres.push(`- y ${debe.length - 15} más`)
   const varias = debe.length > 1
   return [
-    { id: 'completar', para: 'lider', nombre: lider, titulo: 'Al líder: completar', asunto: varias ? `Evaluaciones de tu equipo ${ev.year}` : `${nombreEvaluacion(ev)} - ${ev.colaborador}`,
-      nota: varias ? `Incluye a las ${debe.length} personas de su equipo que faltan, así le mandás un solo mail.` : '',
+    { id: 'completar', para: 'lider', nombre: lider, columna: 'aviso_lider_el', ids: debe.map((x) => x.id), pide: 'Que complete la evaluación.', asunto: varias ? `Evaluaciones de tu equipo ${ev.year}` : `${nombreEvaluacion(ev)} - ${ev.colaborador}`,
+      nota: varias ? `Es un solo mail por las ${debe.length} personas de su equipo que faltan: no hace falta enviarlo una por una.` : '',
       cuerpo: cuerpo(lider, varias ? `Te falta completar la evaluación de estas personas de tu equipo:\n${nombres.join('\n')}` : `Te falta completar la ${nombreEvaluacion(ev)} de ${ev.colaborador}.`) },
-    !ev.auto_lista && { ...alColaborador, id: 'auto', titulo: 'Al colaborador: autoevaluarse', nota: 'La autoevaluación es opcional.', asunto: `Tu autoevaluación - ${nombreEvaluacion(ev)}`,
+    !ev.auto_lista && { ...alColaborador, id: 'auto', columna: 'aviso_auto_el', ids: [ev.id], pide: 'Que haga su autoevaluación (opcional).', asunto: `Tu autoevaluación - ${nombreEvaluacion(ev)}`,
       cuerpo: cuerpo(ev.colaborador, 'Ya podés hacer tu autoevaluación. Es opcional, y le sirve a tu líder para conocer tu mirada antes de evaluarte.') },
   ].filter(Boolean)
 }
+
+/** El último aviso que corresponde a la etapa en que está la evaluación. */
+export const avisadoEl = (ev) => (ev.lider_lista ? ev.aviso_respuesta_el : [ev.aviso_lider_el, ev.aviso_auto_el].filter(Boolean).sort().at(-1)) || ''
 
 /** Hoy en hora local, como 2026-12-22. */
 export const hoy = () => new Date().toLocaleDateString('sv-SE')

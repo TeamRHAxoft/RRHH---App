@@ -1,5 +1,4 @@
 // Lo que se manda por cada ingreso: a quién, cuándo y en qué está.
-import { armarMail } from './mail.js'
 import { addDays, addMonths, format, parseISO } from 'date-fns'
 import { normalizar } from './evaluacionPersonal.js'
 
@@ -104,8 +103,8 @@ export function situacionOnboarding(p, avance, dia = hoy()) {
   return avance.listos === avance.total ? { clave: 'listo', texto: 'Completó todos los pasos' } : { clave: 'enviado', texto: `Hizo ${avance.listos} de ${avance.total} pasos` }
 }
 /** El mail con el que se le pasa el onboarding. */
-export const mailOnboarding = (p, { mail, enlace, comoEntra }) => armarMail(mail, '¡Te damos la bienvenida a Axoft! Tu onboarding',
-  `Hola ${p.nombre_apellido}:\n\n¡Te damos la bienvenida! En este enlace están las capacitaciones y los primeros pasos de tu puesto:\n${enlace}\n\n${comoEntra}\n\nCada vez que termines un paso, marcá «Ya lo hice». Así vas viendo cuánto te falta. Al final podés contarnos qué te pareció.\n\nCualquier duda, escribinos.\n\nGracias,\nRecursos Humanos`)
+export const textoOnboarding = (p, { enlace, comoEntra }) => ({ asunto: '¡Te damos la bienvenida a Axoft! Tu onboarding',
+  cuerpo: `Hola ${p.nombre_apellido}:\n\n¡Te damos la bienvenida! En este enlace están las capacitaciones y los primeros pasos de tu puesto:\n${enlace}\n\n${comoEntra}\n\nCada vez que termines un paso, marcá «Ya lo hice». Así vas viendo cuánto te falta. Al final podés contarnos qué te pareció.\n\nCualquier duda, escribinos.\n\nGracias,\nRecursos Humanos` })
 
 /** El mail que se manda: { asunto, cuerpo }. */
 export function textoMail(tipo, p, { lider, enlaces = [], enApp }) {
@@ -127,9 +126,4 @@ export function textoMail(tipo, p, { lider, enlaces = [], enApp }) {
       `${quien} está por terminar su período de prueba${f ? `: ingresó el ${fecha(f)} y cumple 6 meses el ${fecha(masMeses(f, 6))}` : ''}.\n\nPor favor completá el formulario para confirmar si continúa en el puesto y devolvémelo ${f ? 'antes de esa fecha' : 'lo antes posible'}.`],
   }[tipo]
   return { asunto, cuerpo: `${saludo}\n\n${texto}${enApp ? `\n\nSe completa en la app: ${enApp}\nEntrá con tu usuario y abrí «Formularios» en el menú.` : enlaces.length ? `\n\n${enlaces.join('\n')}` : ''}\n\nGracias,\nRecursos Humanos` }
-}
-/** Abre el programa de mail con el texto listo. Los archivos los adjunta la persona: un sitio web no puede hacerlo. */
-export function enlaceMail(tipo, p, { mail, ...datos }) {
-  const { asunto, cuerpo } = textoMail(tipo, p, datos)
-  return armarMail(mail, asunto, cuerpo)
 }

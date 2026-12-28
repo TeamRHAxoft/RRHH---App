@@ -1,10 +1,10 @@
 import { useRef, useState } from 'react'
-import { Check, FileText, X } from 'lucide-react'
+import { Check, FileText, Send, X } from 'lucide-react'
 import { faltantes, vacia } from '../../lib/formularios'
 import HojaFormulario from './HojaFormulario'
 
 /** Ventana para responder un formulario o verlo terminado. onGuardar(respuestas, terminado) tira error si no se pudo. */
-export default function CompletarFormulario({ titulo, persona, intro, campos, respuestas, terminado, nota, vistaPrevia, onGuardar, onPdf, onReabrir, onClose }) {
+export default function CompletarFormulario({ titulo, persona, intro, campos, respuestas, terminado, nota, vistaPrevia, paraRrhh, onGuardar, onPdf, onReabrir, onClose }) {
   const [valores, setValores] = useState(respuestas)
   const [cambio, setCambio] = useState(false)
   const [revisar, setRevisar] = useState(false)
@@ -17,9 +17,9 @@ export default function CompletarFormulario({ titulo, persona, intro, campos, re
 
   const guardar = async (terminar) => {
     if (terminar && faltan.length) { setRevisar(true); setAviso({ texto: `Falta completar: ${faltan.map((c) => c.texto.replace(/[.:]$/, '')).join(', ')}.` }); setTimeout(() => hoja.current?.querySelector('[data-falta]')?.scrollIntoView({ block: 'center' }), 50); return }
-    if (terminar && !confirm('¿Terminar el formulario? Después no se puede cambiar; si hay un error, RRHH lo vuelve a abrir.')) return
+    if (terminar && !confirm(paraRrhh ? '¿Enviarlo a RRHH? Después no se puede cambiar. Si hay un error, pediles que lo vuelvan a abrir.' : '¿Terminar el formulario? Si después hay que corregir algo, se puede volver a abrir.')) return
     setGuardando(true); setAviso(null)
-    try { await onGuardar(valores, terminar); setCambio(false); setAviso({ ok: true, texto: terminar ? 'Listo, quedó terminado.' : 'Borrador guardado.' }) } catch (e) { setAviso({ texto: e.message }) }
+    try { await onGuardar(valores, terminar); setCambio(false); setAviso({ ok: true, texto: terminar ? (paraRrhh ? 'Listo, RRHH ya lo recibió.' : 'Listo, quedó terminado.') : `Guardado. Todavía falta terminarlo: cuando esté completo, tocá «${paraRrhh ? 'Enviar a RRHH' : 'Terminar'}».` }) } catch (e) { setAviso({ texto: e.message }) }
     setGuardando(false)
   }
   const accion = async (f) => { setGuardando(true); setAviso(null); try { await f() } catch (e) { setAviso({ texto: e.message }) } setGuardando(false) }
@@ -45,8 +45,8 @@ export default function CompletarFormulario({ titulo, persona, intro, campos, re
             <button type="button" disabled={guardando || cambio} title={cambio ? 'Guardá primero' : undefined} onClick={() => accion(onPdf)} className="flex items-center gap-1.5 border border-gray-300 text-gray-700 rounded-lg px-4 py-2 text-sm hover:bg-gray-50 disabled:opacity-50"><FileText className="w-4 h-4" />Descargar PDF</button>
             {terminado ? onReabrir && <button type="button" disabled={guardando} onClick={() => confirm('¿Volver a abrirlo para corregir? Va a figurar sin responder hasta que se termine de nuevo.') && accion(onReabrir)} className="border border-gray-300 text-gray-700 rounded-lg px-4 py-2 text-sm hover:bg-gray-50 disabled:opacity-50">Volver a abrir</button>
               : <>
-                <button type="button" disabled={guardando || vistaPrevia} onClick={() => guardar(false)} className="border border-brand-600 text-brand-600 rounded-lg px-4 py-2 text-sm font-medium hover:bg-brand-50 disabled:opacity-50">Guardar borrador</button>
-                <button type="button" disabled={guardando || vistaPrevia} onClick={() => guardar(true)} className="flex items-center gap-1.5 bg-brand-600 hover:bg-brand-700 text-white rounded-lg px-4 py-2 text-sm font-medium disabled:opacity-50"><Check className="w-4 h-4" />Terminar</button>
+                <button type="button" disabled={guardando || vistaPrevia} onClick={() => guardar(false)} className="border border-brand-600 text-brand-600 rounded-lg px-4 py-2 text-sm font-medium hover:bg-brand-50 disabled:opacity-50">Guardar y seguir después</button>
+                <button type="button" disabled={guardando || vistaPrevia} onClick={() => guardar(true)} className="flex items-center gap-1.5 bg-brand-600 hover:bg-brand-700 text-white rounded-lg px-4 py-2 text-sm font-medium disabled:opacity-50">{paraRrhh ? <><Send className="w-4 h-4" />Enviar a RRHH</> : <><Check className="w-4 h-4" />Terminar</>}</button>
               </>}
           </div>
         </div>

@@ -7,7 +7,6 @@ import IngresosTable from './IngresosTable'
 import EgresosTable from './EgresosTable'
 import Titulo from '../common/Titulo'
 import { tenue } from '../../lib/colores'
-import { normalizar } from '../../lib/evaluacionPersonal'
 import { useListas } from '../../lib/listas'
 
 const currentYear = new Date().getFullYear()
@@ -43,11 +42,9 @@ export default function IngresosView() {
     setEnvios({ ingresos: (i.data || []).map((p) => ({ ...p, egreso: egresoDe(e.data || [], p) })), registros: r.data || [], archivos: a.data || [], error: err?.message,
       // null: todavía no se corrió formularios_ingreso.sql. Los envíos siguen funcionando igual.
       formularios: f.error ? null : f.data,
-      accesos: x.data || [],
+      accesos: x.error ? null : x.data,
       // null: falta correr accesos.sql u onboarding_estructura.sql. No se muestra la columna.
-      onboarding: x.error || o.some((q) => q.error) ? null : { estructura: o[0].data, pasos: o[1].data, recorridos: o[2].data, avance: o[3].data },
-      tieneAcceso: x.error ? () => true : (rol, nombre, mail) => x.data.some((p) => (rol !== 'lider' || p.rol === 'lider')
-        && ((nombre && normalizar(p.nombre) === normalizar(nombre)) || (mail && p.email === mail.trim().toLowerCase()))) })
+      onboarding: x.error || o.some((q) => q.error) ? null : { estructura: o[0].data, pasos: o[1].data, recorridos: o[2].data, avance: o[3].data } })
   }, [year])
   // Se vuelve a leer al cambiar de pestaña, por si se tocó la tabla de ingresos
   useEffect(() => { const t = setTimeout(cargarEnvios, 0); return () => clearTimeout(t) }, [cargarEnvios, activeTab])

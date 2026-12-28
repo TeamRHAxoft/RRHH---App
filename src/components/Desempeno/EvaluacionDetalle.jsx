@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '../../lib/supabase'
-import { ArrowLeft, Save, FileText, Plus, Trash2, UserCheck, User, Flag } from 'lucide-react'
+import { ArrowLeft, Save, FileText, Plus, Trash2, UserCheck, User, Flag, Send, Check } from 'lucide-react'
 import { ESCALA, ESTADOS_PLAN, CARRERA, RESULTADOS, calcular, competenciasDe, repartirPesos, objetivosConTexto, buscarAnterior, nombreEvaluacion, esPrueba, autoObjetivos, hoy, fechaRespuesta, estadoDe, mostrar, bajarPdfEvaluacion, fechaCorta } from '../../lib/evaluacionPersonal'
 
 const input = 'w-full border border-gray-300 rounded-lg px-2.5 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-400 bg-white'
@@ -306,7 +306,7 @@ function Cierre({ soy, cerrada, lider, auto, cambiarLider, cambiarAuto, competen
       <Caja titulo="Respuesta del colaborador al feedback" nota="Es obligatoria: sin ella la evaluación no queda Completa.">
         {!abierta && <p className="text-sm text-yellow-800 bg-yellow-50 rounded-lg px-3 py-2">Se completa cuando la parte del líder está terminada.</p>}
         <Area label="Comentarios finales del colaborador" obligatorio marcar={marcar} disabled={!abierta || cerrada || (soy !== 'rrhh' && soy !== 'colaborador')} value={auto.comentarios_finales} onChange={responder} />
-        {soy !== 'rrhh' ? <p className="text-sm text-ink-2">{cerrada ? `Respondió el ${fechaCorta(feedback)}.` : soy === 'colaborador' && abierta ? 'Al guardar tu respuesta queda la fecha de hoy y la evaluación se cierra: después no se puede cambiar.' : ''}</p> : <>
+        {soy !== 'rrhh' ? <p className="text-sm text-ink-2">{cerrada ? `Respondió el ${fechaCorta(feedback)}.` : soy === 'colaborador' && abierta ? 'Escribilos y tocá «Enviar mi respuesta». Después no se puede cambiar.' : ''}</p> : <>
         <label className="block text-sm font-medium text-gray-700">Fecha en que respondió<span className="text-red-600"> *</span>
           <input type="date" max={hoy()} disabled={!abierta} value={feedback} onChange={(e) => setFeedback(e.target.value)} className={`${input} !w-44 block mt-1 font-normal`} />
         </label>
@@ -349,7 +349,7 @@ export default function EvaluacionDetalle({ ev, lista, soy = 'rrhh', vistaPrevia
 
   const competencias = competenciasDe(lista, lider, auto)
   const r = calcular(lider, competenciasDe(lista, lider))
-  const est = estadoDe({ ...listas, datos_auto: auto, fecha_feedback: feedback })
+  const est = estadoDe(ev) // lo guardado: no cambia mientras se escribe
 
   // Se puede guardar a medias, pero no dar por terminada la parte del líder ni cerrar sin esto.
   // En la de período de prueba los objetivos y las notas no son obligatorios.
@@ -360,41 +360,42 @@ export default function EvaluacionDetalle({ ev, lista, soy = 'rrhh', vistaPrevia
   }
 
   // Líderes y colaboradores guardan solo su parte; las fechas las pone la base
-  const guardarMiParte = async () => {
+  const guardarMiParte = async (terminada, datosLider, responde) => {
     const respuesta = auto.comentarios_finales?.trim()
-    if (soy === 'lider' && listas.lider_lista && faltan.length) { pedirFaltantes(); return }
-    if (soy === 'colaborador' && respuesta && !confirm('Vas a enviar tu respuesta y la evaluación queda cerrada. ¿Seguir?')) return
     setGuardando(true)
     const { error } = await supabase.rpc('guardar_mi_evaluacion', {
-      evaluacion: ev.id, datos: soy === 'lider' ? lider : auto, terminada: soy === 'lider' ? listas.lider_lista : listas.auto_lista, respuesta: soy === 'colaborador' ? respuesta || null : null,
+      evaluacion: ev.id, datos: soy === 'lider' ? datosLider : auto, terminada, respuesta: responde ? respuesta : null, // solo al tocar Enviar mi respuesta: eso cierra la evaluación
     })
     setGuardando(false)
-    if (error) { setMensaje({ error: true, texto: `No se guardó: ${error.message}` }); return }
+    if (error) { setMensaje({ error: true, texto: `No se guardó: ${error.message}` }); return false }
     setCambios({})
-    setMensaje({ texto: 'Guardado' })
     onGuardado()
+    return true
   }
-  const guardar = async () => {
-    if (vistaPrevia) return
-    if (!esRrhh) { guardarMiParte(); return }
-    if ((listas.lider_lista || feedback) && faltan.length) { pedirFaltantes(); return }
+  // "cambio": lo que se termina o se vuelve a abrir junto con el guardado. Devuelve si se pudo.
+  const guardar = async (cambio = {}) => {
+    if (vistaPrevia) return false
+    const nuevas = { ...listas, ...cambio.listas }
+    const suLider = { ...lider, ...cambio.lider }
+    if (!esRrhh) return guardarMiParte(soy === 'lider' ? nuevas.lider_lista : nuevas.auto_lista, suLider, cambio.responde)
+    if ((nuevas.lider_lista || feedback) && faltan.length) { pedirFaltantes(); return false }
     const respondio = !!auto.comentarios_finales?.trim()
-    const problema = listas.lider_lista && !lider.completada_el ? ['lider', 'Falta la fecha en que el líder completó la evaluación.']
-      : lider.completada_el > hoy() ? ['lider', 'La fecha del líder no puede ser futura.']
+    const problema = nuevas.lider_lista && !suLider.completada_el ? ['lider', 'Falta la fecha en que el líder completó la evaluación.']
+      : suLider.completada_el > hoy() ? ['lider', 'La fecha del líder no puede ser futura.']
         : feedback && !respondio ? ['cierre', 'Faltan los comentarios finales del colaborador.']
           : respondio && !feedback ? ['cierre', 'Falta la fecha en que respondió el colaborador.']
             : feedback > hoy() ? ['cierre', 'La fecha de la respuesta no puede ser futura.']
-              : feedback && lider.completada_el > feedback ? ['cierre', 'La respuesta del colaborador no puede ser anterior a la fecha en que el líder completó la evaluación.'] : null
-    if (problema) { setMarcar(true); setParte(problema[0]); setMensaje({ error: true, texto: problema[1] }); return }
-    const todo = { datos_lider: lider, datos_auto: auto, ...listas, fecha_feedback: feedback || null }
-    const datos = Object.fromEntries(Object.keys(cambios).map((k) => [k, todo[k]]))
+              : feedback && suLider.completada_el > feedback ? ['cierre', 'La respuesta del colaborador no puede ser anterior a la fecha en que el líder completó la evaluación.'] : null
+    if (problema) { setMarcar(true); setParte(problema[0]); setMensaje({ error: true, texto: problema[1] }); return false }
+    const todo = { datos_lider: suLider, datos_auto: auto, ...nuevas, fecha_feedback: feedback || null }
+    const datos = Object.fromEntries([...new Set([...Object.keys(cambios), ...Object.keys(cambio.listas || {}), ...(cambio.lider ? ['datos_lider'] : [])])].map((k) => [k, todo[k]]))
     setGuardando(true)
     const { error } = await supabase.from('evaluaciones_personales').update({ ...datos, updated_at: new Date().toISOString() }).eq('id', ev.id)
     setGuardando(false)
-    if (error) { setMensaje({ error: true, texto: `No se guardó: ${error.message}` }); return }
+    if (error) { setMensaje({ error: true, texto: `No se guardó: ${error.message}` }); return false }
     setCambios({})
-    setMensaje({ texto: 'Guardado' })
     onGuardado()
+    return true
   }
   const volver = () => { if (!hayCambios || vistaPrevia || confirm('Hay cambios sin guardar. ¿Salir igual?')) onVolver() }
   const bajar = async () => {
@@ -402,10 +403,46 @@ export default function EvaluacionDetalle({ ev, lista, soy = 'rrhh', vistaPrevia
     try { await bajarPdfEvaluacion({ ...ev, ...listas, datos_lider: lider, datos_auto: auto, fecha_feedback: feedback }, competencias) }
     catch (e) { setMensaje({ error: true, texto: `No se pudo hacer el PDF: ${e.message}` }) }
   }
-  const claveLista = parte === 'lider' ? 'lider_lista' : 'auto_lista'
   const miParte = esRrhh || (!cerrada && (soy === 'lider' ? parte === 'lider' : parte === 'auto'))
   const esperando = soy === 'colaborador' && parte !== 'auto' && !ev.lider_lista ? 'Lo vas a ver cuando tu líder termine su parte.'
     : (soy === 'lider' || soy === 'anterior') && parte === 'auto' && !ev.auto_lista ? 'El colaborador no terminó su autoevaluación. Es opcional.' : ''
+
+  const claveMia = parte === 'lider' ? 'lider_lista' : 'auto_lista'
+  const terminada = parte !== 'cierre' && listas[claveMia]
+  const aplicar = async (cambio, texto) => {
+    if (!await guardar(cambio)) return
+    if (cambio?.listas) setListas((s) => ({ ...s, ...cambio.listas }))
+    if (cambio?.lider) setLider((l) => ({ ...l, ...cambio.lider }))
+    setMensaje({ texto })
+  }
+  const seguirDespues = () => aplicar(undefined, terminada || parte === 'cierre' ? 'Guardado.' : 'Guardado. Todavía no está terminada: podés seguir cuando quieras.')
+  const terminar = () => {
+    if (parte === 'lider' && faltan.length) { pedirFaltantes(); return }
+    if (!confirm(parte === 'lider' ? `¿Terminar la evaluación? ${soy === 'lider' ? ev.colaborador : 'El colaborador'} la va a poder leer y responder.` : '¿Terminar la autoevaluación? El líder la va a poder ver.')) return
+    aplicar({ listas: { [claveMia]: true }, ...(parte === 'lider' && { lider: { completada_el: hoy() } }) }, parte === 'lider' ? 'Terminada. El colaborador ya la puede leer.' : 'Terminada. El líder ya la puede ver.')
+  }
+  const reabrir = () => {
+    if (parte === 'lider' && feedback) { setMensaje({ error: true, texto: 'El colaborador ya respondió. Corregí lo que haga falta y tocá «Guardar cambios».' }); return }
+    if (!confirm(parte === 'lider' ? '¿Volver a abrirla? El colaborador deja de verla hasta que la termines de nuevo.' : '¿Volver a abrirla? El líder deja de verla hasta que se termine de nuevo.')) return
+    aplicar({ listas: { [claveMia]: false }, ...(parte === 'lider' && { lider: { completada_el: null } }) }, 'Quedó abierta para corregir.')
+  }
+  const enviarRespuesta = () => {
+    if (!auto.comentarios_finales?.trim()) { setMarcar(true); setMensaje({ error: true, texto: 'Escribí tus comentarios finales para poder enviar la respuesta.' }); return }
+    if (confirm('¿Enviar tu respuesta? La evaluación queda cerrada y después no se puede cambiar.')) aplicar({ responde: true }, 'Listo, se envió tu respuesta.')
+  }
+  const PRINCIPAL = 'flex items-center gap-1.5 bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold px-4 py-2 rounded-lg disabled:opacity-50'
+  const SECUNDARIO = 'flex items-center gap-1.5 border border-brand-600 text-brand-600 bg-white hover:bg-brand-50 text-sm font-medium px-4 py-2 rounded-lg disabled:opacity-50'
+  // Se muestran arriba y al final: guardar para seguir otro día, o terminar
+  const botones = cerrada ? null : parte === 'cierre'
+    ? soy === 'colaborador' ? listas.lider_lista && <button type="button" onClick={enviarRespuesta} disabled={guardando || vistaPrevia} className={PRINCIPAL}><Send className="w-4 h-4" />{guardando ? 'Enviando...' : 'Enviar mi respuesta'}</button>
+      : esRrhh && <button type="button" onClick={seguirDespues} disabled={!hayCambios || guardando} className={PRINCIPAL}><Save className="w-4 h-4" />{guardando ? 'Guardando...' : 'Guardar'}</button>
+    : !miParte ? null : terminada ? <>
+      <button type="button" onClick={reabrir} disabled={guardando || vistaPrevia} className={SECUNDARIO}>Volver a abrirla</button>
+      <button type="button" onClick={seguirDespues} disabled={!hayCambios || guardando || vistaPrevia} className={PRINCIPAL}><Save className="w-4 h-4" />{guardando ? 'Guardando...' : 'Guardar cambios'}</button>
+    </> : <>
+      <button type="button" onClick={seguirDespues} disabled={!hayCambios || guardando || vistaPrevia} className={SECUNDARIO}><Save className="w-4 h-4" />Guardar y seguir después</button>
+      <button type="button" onClick={terminar} disabled={guardando || vistaPrevia} className={PRINCIPAL}><Check className="w-4 h-4" />{guardando ? 'Guardando...' : parte === 'lider' ? 'Terminar evaluación' : 'Terminar autoevaluación'}</button>
+    </>
 
   return (
     <div className="space-y-4">
@@ -418,7 +455,7 @@ export default function EvaluacionDetalle({ ev, lista, soy = 'rrhh', vistaPrevia
         {mensaje && <span role="status" className={`text-sm ${mensaje.error ? 'text-red-600' : 'text-green-700'}`}>{mensaje.texto}</span>}
         {hayCambios && <span className="text-xs text-orange-700">{vistaPrevia ? 'Vista previa: no se guarda' : 'Sin guardar'}</span>}
         <button onClick={bajar} className="flex items-center gap-1.5 border border-line hover:border-brand-300 text-gray-700 text-sm font-medium px-3 py-2 rounded-lg"><FileText className="w-4 h-4" />PDF</button>
-        {!cerrada && <button onClick={guardar} disabled={!hayCambios || guardando || vistaPrevia} className="flex items-center gap-1.5 bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium px-4 py-2 rounded-lg disabled:opacity-50"><Save className="w-4 h-4" />{guardando ? 'Guardando...' : 'Guardar'}</button>}
+        {botones}
       </div>
 
       <div className="flex gap-2 flex-wrap">
@@ -438,21 +475,18 @@ export default function EvaluacionDetalle({ ev, lista, soy = 'rrhh', vistaPrevia
       {parte === 'cierre' && <Cierre soy={soy} cerrada={cerrada} lider={lider} auto={auto} cambiarLider={cambiarLider} cambiarAuto={cambiarAuto} competencias={competencias} r={r} liderLista={listas.lider_lista} marcar={marcar && (esRrhh || soy === 'colaborador')} feedback={feedback} setFeedback={(v) => { setFeedback(v); tocar('fecha_feedback') }} />}
       </>}
 
-      {parte !== 'cierre' && miParte && (
-        <div className="flex items-center gap-x-6 gap-y-3 flex-wrap bg-white rounded-xl border border-line p-4 text-sm font-medium text-ink">
-        <label className="flex items-center gap-2">
-          <input type="checkbox" checked={listas[claveLista]} onChange={(e) => {
-            if (parte === 'lider' && e.target.checked && faltan.length) { pedirFaltantes(); return }
-            setListas((s) => ({ ...s, [claveLista]: e.target.checked })); tocar(claveLista)
-            if (parte === 'lider') cambiarLider({ completada_el: e.target.checked ? hoy() : null })
-          }} />
-          {parte === 'lider' ? 'La parte del líder está terminada' : 'La autoevaluación está terminada'}
-        </label>
-          {parte === 'lider' && listas.lider_lista && esRrhh && (
-            <label className="flex items-center gap-2">Fecha en que la completó
+      {botones && !esperando && (
+        <div className="flex items-center gap-3 flex-wrap bg-white rounded-xl border border-line p-4">
+          <p className="flex-1 min-w-52 text-sm text-ink-2">{parte === 'cierre' ? (soy === 'colaborador' ? 'Cuando la envíes, queda la fecha de hoy y la evaluación se cierra.' : 'Cuando estén los comentarios y la fecha, guardá para cerrar la evaluación.')
+            : terminada ? (parte === 'lider' ? `Terminada${lider.completada_el ? ` el ${fechaCorta(lider.completada_el)}` : ''}. El colaborador la puede leer.` : 'Terminada. El líder la puede ver.')
+              : `${parte === 'lider' ? 'El colaborador' : 'El líder'} no la ve hasta que toques «${parte === 'lider' ? 'Terminar evaluación' : 'Terminar autoevaluación'}».`}</p>
+          {parte === 'lider' && terminada && esRrhh && (
+            <label className="flex items-center gap-2 text-sm font-medium text-ink">Fecha en que la completó
               <input type="date" max={hoy()} value={lider.completada_el || ''} onChange={(e) => cambiarLider({ completada_el: e.target.value || null })} className={`${input} !w-44 font-normal`} />
             </label>
           )}
+          {botones}
+          {mensaje && <p className={`w-full text-sm ${mensaje.error ? 'text-red-600' : 'text-green-700'}`}>{mensaje.texto}</p>}
         </div>
       )}
     </div>
