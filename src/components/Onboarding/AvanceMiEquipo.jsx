@@ -21,12 +21,12 @@ export default function AvanceMiEquipo({ comoOtro }) {
   }, [comoOtro])
 
   if (error) return <p role="alert" className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">No se pudo cargar el avance de tu equipo: {error}</p>
-  if (!datos?.personas.length) return null
+  if (!datos) return null
   return (
-    <section aria-label="El onboarding de tu equipo" className="bg-white rounded-xl border border-line p-5 space-y-3">
+    <section aria-label="Lo que completó tu equipo" className="bg-white rounded-xl border border-line p-5 space-y-3">
       <div>
-        <h3 className="font-semibold text-gray-800 flex items-center gap-2"><Users className="w-4 h-4 text-brand-600" />El onboarding de tu equipo</h3>
-        <p className="text-sm text-ink-2">Las personas que ingresaron en el último año y cuánto llevan.</p>
+        <h3 className="font-semibold text-gray-800 flex items-center gap-2"><Users className="w-4 h-4 text-brand-600" />Lo que completó tu equipo</h3>
+        <p className="text-sm text-ink-2">{datos.personas.length ? 'Esto lo marcó cada colaborador desde su usuario. Aparecen quienes ingresaron en el último año.' : 'Cuando RRHH le mande el onboarding a alguien de tu equipo, acá vas a ver cuánto lleva.'}</p>
       </div>
       <ul className="space-y-3">
         {datos.personas.map((p, i) => (

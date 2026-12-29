@@ -288,7 +288,10 @@ export default function OnboardingView({ soloLectura, esLider, vistaPrevia }) {
   // Si solo hay pasos generales, líderes y colaboradores no ven un recuadro vacío
   const hayPropios = pasos.some((p) => p.empresa === empresa && p.area === area && (p.equipo || null) === equipo && (p.puesto || null) === puesto)
   const lugar = { empresa, area, equipo, puesto }
-  const avance = mio && canShowRoadmap ? avanceDe(pasos, mio.hechos, lugar) : null
+  // El líder mira los pasos de su gente: solo marca los suyos, si RRHH le asignó un onboarding para su propio puesto
+  const suyo = mio?.recorrido
+  const esSuLugar = !!suyo && ['empresa', 'area', 'equipo', 'puesto'].every((k) => (suyo[k] || null) === (lugar[k] || null))
+  const avance = mio && canShowRoadmap && (!esLider || esSuLugar) ? avanceDe(pasos, mio.hechos, lugar) : null
   const marcar = async (paso, hecho) => {
     const poner = (si) => setMio((m) => { const hechos = new Set(m.hechos); if (si) hechos.add(paso); else hechos.delete(paso); return { ...m, hechos } })
     poner(hecho); setAviso('')
@@ -314,6 +317,15 @@ export default function OnboardingView({ soloLectura, esLider, vistaPrevia }) {
           <button onClick={() => setVerAvance(true)} className="flex items-center gap-1.5 border border-brand-600 text-brand-600 bg-white hover:bg-brand-50 text-sm font-medium px-4 py-2 rounded-lg"><BarChart3 className="w-4 h-4" />Avance y opiniones</button></div>)}
 
       {esLider && <AvanceMiEquipo comoOtro={vistaPrevia?.email} />}
+
+      {esLider && (
+        <div className="space-y-2">
+          <h3 className="font-semibold text-gray-800">{esSuLugar ? 'Tu onboarding' : 'Qué pasos tiene cada puesto'}</h3>
+          {esSuLugar ? <p className="text-sm text-ink-2">Es el que RRHH te asignó para tu puesto. Si elegís otro puesto, sus pasos son solo para consultar.</p>
+            : <p className="text-sm text-ink-2">Es para consultar: <b>no lo tenés que completar vos</b>. Los pasos los marca cada persona desde su usuario.</p>}
+          {suyo && !esSuLugar && <button type="button" onClick={() => { setEmpresa(suyo.empresa); setElegida({ area: suyo.area, equipo: suyo.equipo, puesto: suyo.puesto }) }} className="text-sm font-medium text-brand-600 hover:underline">Volver a mi onboarding</button>}
+        </div>
+      )}
 
       {/* Empresa tabs */}
       <div className="flex gap-1 bg-gray-100 p-1 rounded-lg w-fit">

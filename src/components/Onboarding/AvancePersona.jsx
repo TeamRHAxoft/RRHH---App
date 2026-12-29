@@ -15,7 +15,7 @@ export function ListaDePasos({ pasos, lugar, hechos = [] }) {
           <li key={p.id} className="flex items-start gap-2 text-sm">
             <span className={`w-5 h-5 mt-px rounded-full text-xs font-bold flex items-center justify-center shrink-0 ${h ? 'bg-green-600 text-white' : 'bg-gray-100 text-ink-2'}`}>{h ? <Check className="w-3 h-3" aria-label="Hecho" /> : i + 1}</span>
             <span className={`flex-1 min-w-0 break-words ${h ? 'text-ink-2' : 'text-ink'}`}>{p.titulo}</span>
-            {h && <span className="text-xs text-ink-2 shrink-0">{dia(h.hecho_el)}</span>}
+            {h && <span className="text-xs text-ink-2 shrink-0">Hecho el {dia(h.hecho_el)}</span>}
           </li>
         )
       })}
@@ -30,12 +30,12 @@ export default function AvancePersona({ nombre, lugar, pasos, hechos }) {
   return (
     <div className="space-y-2">
       <div className="flex justify-between items-baseline gap-3 text-sm">
-        <span className="text-ink-2">{!listos ? 'Todavía no empezó' : listos === total ? 'Completó todos los pasos' : `Hizo ${listos} de ${total} pasos`}</span>
+        <span className="text-ink-2">{!listos ? `${nombre} todavía no marcó ningún paso` : listos === total ? `${nombre} completó todos los pasos` : `${nombre} marcó ${listos} de ${total} pasos como hechos`}</span>
         <b className="text-ink">{pct}%</b>
       </div>
       <Barra pct={pct} nombre={`Avance de ${nombre}`} />
       <details>
-        <summary className="text-sm font-medium text-brand-600 cursor-pointer hover:underline">Ver qué hizo y qué le falta</summary>
+        <summary className="text-sm font-medium text-brand-600 cursor-pointer hover:underline">Ver qué marcó {nombre} y qué le falta</summary>
         <div className="pt-3"><ListaDePasos pasos={pasos} lugar={lugar} hechos={hechos} /></div>
       </details>
     </div>
