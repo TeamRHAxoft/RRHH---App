@@ -6,7 +6,10 @@ import { accesoDe, problemaAcceso } from '../../lib/accesoDe'
 import { datosDe, textoMail, hoy, fecha } from '../../lib/enviosIngreso'
 import AvisoAcceso from '../common/AvisoAcceso'
 import MailAbierto from '../common/MailAbierto'
+import { revisar } from '../../lib/revisionEnvio'
 import { Archivo } from './Plantillas'
+import RevisarDatos from './RevisarDatos'
+import VistaPrevia from './VistaPrevia'
 import { BUCKET, bajarVarios, subir } from './archivosEnvio'
 
 const input = 'w-full mt-1 border border-gray-300 rounded-lg px-3 py-2 text-sm font-normal focus:outline-none focus:ring-2 focus:ring-brand-400 bg-white'
@@ -32,17 +35,25 @@ export default function EnvioModal({ persona, envio, registro, archivos, conForm
     enviadoEl: d.enviadoEl?.slice(0, 10) || hoy(), recibidoEl: d.recibidoEl?.slice(0, 10) || hoy(),
     confirma: persona.paso_periodo_prueba == null ? '' : persona.paso_periodo_prueba ? 'si' : 'no',
   })
+  const [corrigiendo, setCorrigiendo] = useState(false) // los datos de la persona, sin guardar todavía
+  const [ver, setVer] = useState(false) // lo que va a recibir
   const [archivo, setArchivo] = useState(null)
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState('')
   const set = (x) => { setForm((f) => ({ ...f, ...x })); setError('') }
-  const abrir = (p) => { setPanel(p); setError(''); setMandado(null) }
+  const abrir = (p) => { setPanel(p); setError(''); setMandado(null); setCorrigiendo(false) }
 
   const nombre = alLider ? form.lider.trim() : persona.nombre_apellido
   const rol = alLider ? 'lider' : 'colaborador'
   const mail = form.mail.trim().toLowerCase()
   const acceso = conFormulario && accesos ? accesoDe(accesos, { nombre, mail, rol }) : null
   const texto = textoMail(envio.id, persona, { lider: form.lider.trim(), enlaces, enApp: conFormulario && window.location.origin })
+
+  // Lo que va a salir: con el líder y el mail tal como están escritos acá, que se guardan al enviar
+  const elFormulario = conFormulario ? formulario || registro?.formulario : null
+  const conLoEscrito = { ...persona, ...(alLider ? { lider: form.lider.trim(), mail_lider: mail } : { mail_colaborador: mail }) }
+  const datos = revisar(envio.id, conLoEscrito, elFormulario?.campos, registro?.formulario?.respuestas)
+  const vacios = datos.filter((x) => x.falta).map((x) => x.nombre.toLowerCase())
 
   /** Deja guardado en qué está el envío. En seguimiento y período de prueba también se actualiza la tabla de Ingresos. */
   const guardar = async ({ enviadoEl = null, recibidoEl = null }) => {
@@ -84,6 +95,7 @@ export default function EnvioModal({ persona, envio, registro, archivos, conForm
       : !mailValido(mail) ? `Falta el mail ${alLider ? 'del líder' : `de ${persona.nombre_apellido}`}, o está mal escrito.`
         : acceso ? problemaAcceso(acceso, nombre) : ''
     if (problema) { setError(problema); return }
+    if (vacios.length && !confirm(`Falta cargar: ${vacios.join(', ')}. ${quien} lo va a recibir sin ${vacios.length === 1 ? 'ese dato' : 'esos datos'}. ¿Enviar igual?`)) return
     correr(async () => {
       if (adjuntos.length) await bajarVarios(adjuntos) // primero: si falla, no queda como enviado
       if (acceso?.clave === 'falta') ok(await supabase.from('accesos').insert([{ email: mail, nombre, rol }]))
@@ -118,27 +130,25 @@ export default function EnvioModal({ persona, envio, registro, archivos, conForm
 
   const paraEnviar = (
     <div className="space-y-4">
+      <RevisarDatos persona={persona} datos={datos} conFormulario={!!elFormulario} onVer={() => setVer(true)} onEditando={setCorrigiendo} recargar={recargar} />
       <div className="grid sm:grid-cols-2 gap-3">
         {alLider && <label className="text-sm font-medium text-gray-700">Líder que lo recibe<input value={form.lider} maxLength={200} onChange={(e) => set({ lider: e.target.value })} className={input} /></label>}
         <label className={`text-sm font-medium text-gray-700 ${alLider ? '' : 'sm:col-span-2'}`}>{alLider ? 'Mail del líder' : `Mail de ${persona.nombre_apellido}`}<input type="email" value={form.mail} maxLength={200} onChange={(e) => set({ mail: e.target.value })} placeholder="nombre@axoft.com" className={input} /></label>
       </div>
       {acceso && <AvisoAcceso estado={acceso} nombre={nombre} mail={mail} rol={rol} onUsarMail={(m) => set({ mail: m })} />}
-      <details className="border border-line rounded-lg px-3 py-2">
-        <summary className="text-sm font-medium text-ink cursor-pointer">Ver el mail que va a recibir</summary>
-        <div className="pt-3 text-sm space-y-2"><p><b>Asunto:</b> {texto.asunto}</p><p className="whitespace-pre-line break-words">{texto.cuerpo}</p></div>
-      </details>
       {adjuntos.length > 0 && <div className="border border-line rounded-lg p-3 space-y-2">
         <p className="text-sm text-ink">Al enviar se {adjuntos.length === 1 ? 'descarga este archivo' : 'descargan estos archivos'}, y <b>{adjuntos.length === 1 ? 'lo adjuntás' : 'los adjuntás'} vos en el mail</b>:</p>
         <ul className="space-y-2">{adjuntos.map((a) => <Archivo key={a.id} a={a} />)}</ul>
+        <p className="text-sm text-yellow-900 bg-yellow-50 rounded-lg px-3 py-2">{adjuntos.length === 1 ? 'Este archivo es igual' : 'Estos archivos son iguales'} para todos: no {adjuntos.length === 1 ? 'lleva' : 'llevan'} los datos de {persona.nombre_apellido}. {adjuntos.length === 1 ? 'Abrilo' : 'Abrilos'} para revisar que no {adjuntos.length === 1 ? 'tenga' : 'tengan'} los de otra persona.</p>
       </div>}
       {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
       <div className="flex gap-3">
         {panel === 'reenviar' && <button type="button" onClick={() => abrir(null)} className={SECUNDARIO}>Volver</button>}
-        <button type="button" disabled={guardando} onClick={enviar} className={`${PRINCIPAL} flex-1 !py-2.5`}><Send className="w-4 h-4" />{guardando ? 'Enviando...' : panel === 'reenviar' ? 'Reenviar' : `Enviar a ${quien}`}</button>
+        <button type="button" disabled={guardando || corrigiendo} title={corrigiendo ? 'Primero guardá o cancelá la corrección de los datos' : undefined} onClick={enviar} className={`${PRINCIPAL} flex-1 !py-2.5`}><Send className="w-4 h-4" />{guardando ? 'Enviando...' : panel === 'reenviar' ? 'Reenviar' : `Enviar a ${quien}`}</button>
       </div>
       {!panel && <div className="flex flex-wrap gap-x-5 gap-y-2 justify-center">
         <button type="button" onClick={() => abrir('yaEnviado')} className={ENLACE}>Ya se lo mandé por otro lado</button>
-        {conFormulario && <button type="button" onClick={onFormulario} className={ENLACE}>{registro?.formulario ? 'Seguir completándolo yo' : 'Verlo o completarlo yo'}</button>}
+        {conFormulario && <button type="button" onClick={onFormulario} className={ENLACE}>{registro?.formulario ? 'Seguir completándolo yo' : 'Completarlo yo'}</button>}
       </div>}
     </div>
   )
@@ -214,6 +224,7 @@ export default function EnvioModal({ persona, envio, registro, archivos, conForm
               : panel === 'reenviar' || !(d.enviado || mandado) ? paraEnviar : enviado}
         </div>
       </div>
+      {ver && <VistaPrevia envio={envio} formulario={elFormulario} archivos={archivos} personas={[conLoEscrito]} respuestas={registro?.formulario?.respuestas} unaSola onClose={() => setVer(false)} />}
     </div>
   )
 }

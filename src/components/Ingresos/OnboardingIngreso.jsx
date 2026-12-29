@@ -121,6 +121,10 @@ export default function OnboardingIngreso({ persona, onboarding, recorrido, acce
             </div>
             {(f.lider.trim() || f.mailLider.trim()) && !accesoLider && <p className={aviso}>{f.lider.trim() || f.mailLider.trim()} todavía no tiene acceso de Líder con ese nombre o mail. Dáselo desde el ícono Accesos para que pueda ver el avance.</p>}
           </div>
+          <details className="border border-line rounded-lg px-3 py-2">
+            <summary className="text-sm font-medium text-ink cursor-pointer">Ver el mail que va a recibir</summary>
+            <div className="pt-3 text-sm space-y-2"><p><b>Asunto:</b> {texto.asunto}</p><p className="whitespace-pre-line break-words">{texto.cuerpo}</p></div>
+          </details>
           </>}
           {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
         </div>
